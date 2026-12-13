@@ -8,6 +8,8 @@ A chat app running the **Puff** models: small neural networks **trained from scr
 | Puff 2.3 | last 64 characters | 1 hidden | + tech facts, 5 code snippets |
 | Puff 5.5 | last 96 characters | 2 hidden | + 18 code snippets (Python, JavaScript, HTML, CSS) |
 
+Features: thinking (tries several answers, keeps the most confident, shows its thought process), typo fixing, typed-out answers with tokens/second, a sandboxed viewer that runs JavaScript and previews HTML and SVG drawings, settings (think level, typing speed, max tokens, creativity), 5 free guest messages, a cookie policy ([privacy.html](public/privacy.html)) and a vertical TikTok demo ([demo.html](public/demo.html)).
+
 Accounts use [Supabase](https://supabase.com): email + password, a 6-digit email verification code, and password reset by code. Chats are saved per account in the `chats` table, protected by row-level security.
 
 ## Run locally

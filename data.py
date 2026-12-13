@@ -99,6 +99,8 @@ MORE = [
     (["what is 2 + 2", "what is 2+2", "2+2"], ["4!"]),
     (["what is 5 + 5", "what is 5+5", "5+5"], ["10!"]),
     (["what is 10 * 10", "what is 10*10", "10 times 10"], ["100!"]),
+    (["can you make images", "generate an image", "make a picture", "draw something", "can you draw", "make an image", "create an image"],
+     ["I draw with code! Try \"draw a cat\", \"draw a house\", \"draw a rainbow\" or \"draw a heart\", then press Preview."]),
     (["can you code", "can you write code", "do you know how to code", "what code can you write"],
      ["Yes! Ask me for things like hello world, fizzbuzz, a calculator, a guessing game, a web page, a todo list, or SQL queries."]),
 ]
@@ -274,17 +276,58 @@ CODE = [
 ]
 
 
+# Pictures drawn with code (SVG). The app shows a Preview button that renders them.
+IMAGES = [
+    (["draw a heart", "make a heart", "heart image", "generate a heart"],
+     "Here's a heart, drawn with SVG code:", "svg",
+     '<svg viewBox="0 0 100 100" width="200">\n  <path d="M50 85 L15 50 A20 20 0 0 1 50 25 A20 20 0 0 1 85 50 Z" fill="#e63946"/>\n</svg>',
+     "Press Preview to see it. Change the fill color to make it any color you like."),
+    (["draw a smiley face", "draw a smiley", "make a smiley", "draw a happy face", "draw a face"],
+     "Here's a smiley face in SVG:", "svg",
+     '<svg viewBox="0 0 100 100" width="200">\n  <circle cx="50" cy="50" r="40" fill="#ffd166"/>\n  <circle cx="36" cy="40" r="5" fill="#222"/>\n  <circle cx="64" cy="40" r="5" fill="#222"/>\n  <path d="M32 60 Q50 78 68 60" stroke="#222" stroke-width="4" fill="none"/>\n</svg>',
+     "Press Preview to see it. The Q in the path makes the curved smile."),
+    (["draw a cat", "make a cat", "cat image", "generate a cat", "draw a kitty"],
+     "Here's a cat, drawn with SVG code:", "svg",
+     '<svg viewBox="0 0 100 100" width="200">\n  <polygon points="20,35 30,10 42,30" fill="#f4a261"/>\n  <polygon points="80,35 70,10 58,30" fill="#f4a261"/>\n  <circle cx="50" cy="55" r="35" fill="#f4a261"/>\n  <circle cx="37" cy="50" r="5" fill="#222"/>\n  <circle cx="63" cy="50" r="5" fill="#222"/>\n  <polygon points="46,62 54,62 50,67" fill="#e76f51"/>\n  <path d="M40 72 Q50 80 60 72" stroke="#222" stroke-width="2" fill="none"/>\n</svg>',
+     "Press Preview to see it. The ears are triangles and the face is a circle."),
+    (["draw a house", "make a house", "house image", "generate a house"],
+     "Here's a house in SVG:", "svg",
+     '<svg viewBox="0 0 100 100" width="200">\n  <rect x="20" y="45" width="60" height="45" fill="#e9c46a"/>\n  <polygon points="10,48 50,12 90,48" fill="#e76f51"/>\n  <rect x="43" y="62" width="14" height="28" fill="#264653"/>\n  <rect x="26" y="55" width="12" height="12" fill="#a8dadc"/>\n  <rect x="62" y="55" width="12" height="12" fill="#a8dadc"/>\n</svg>',
+     "Press Preview to see it. It's just rectangles and one triangle roof."),
+    (["draw a sun", "make a sun", "sun image", "generate a sun"],
+     "Here's a sun in SVG:", "svg",
+     '<svg viewBox="0 0 100 100" width="200">\n  <g stroke="#f4a261" stroke-width="5" stroke-linecap="round">\n    <line x1="50" y1="5" x2="50" y2="20"/>\n    <line x1="50" y1="80" x2="50" y2="95"/>\n    <line x1="5" y1="50" x2="20" y2="50"/>\n    <line x1="80" y1="50" x2="95" y2="50"/>\n  </g>\n  <circle cx="50" cy="50" r="25" fill="#ffd166"/>\n</svg>',
+     "Press Preview to see it. The g tag gives all four rays the same style."),
+    (["draw a tree", "make a tree", "tree image", "generate a tree"],
+     "Here's a tree in SVG:", "svg",
+     '<svg viewBox="0 0 100 100" width="200">\n  <rect x="44" y="60" width="12" height="32" fill="#8d5524"/>\n  <circle cx="50" cy="40" r="28" fill="#2a9d8f"/>\n  <circle cx="35" cy="52" r="16" fill="#2a9d8f"/>\n  <circle cx="65" cy="52" r="16" fill="#2a9d8f"/>\n</svg>',
+     "Press Preview to see it. Three green circles make the leaves."),
+    (["draw a star", "make a star", "star image", "generate a star"],
+     "Here's a star in SVG:", "svg",
+     '<svg viewBox="0 0 100 100" width="200">\n  <polygon points="50,5 61,38 95,38 67,58 78,92 50,72 22,92 33,58 5,38 39,38" fill="#ffd166"/>\n</svg>',
+     "Press Preview to see it. A star is a polygon with 10 points."),
+    (["draw a rainbow", "make a rainbow", "rainbow image", "generate a rainbow"],
+     "Here's a rainbow in SVG:", "svg",
+     '<svg viewBox="0 0 100 60" width="240">\n  <g fill="none" stroke-width="6">\n    <path d="M10 55 A40 40 0 0 1 90 55" stroke="#e63946"/>\n    <path d="M16 55 A34 34 0 0 1 84 55" stroke="#f4a261"/>\n    <path d="M22 55 A28 28 0 0 1 78 55" stroke="#ffd166"/>\n    <path d="M28 55 A22 22 0 0 1 72 55" stroke="#2a9d8f"/>\n    <path d="M34 55 A16 16 0 0 1 66 55" stroke="#457b9d"/>\n  </g>\n</svg>',
+     "Press Preview to see it. Each color is a half circle drawn with an arc (A)."),
+    (["draw a flower", "make a flower", "flower image", "generate a flower"],
+     "Here's a flower in SVG:", "svg",
+     '<svg viewBox="0 0 100 100" width="200">\n  <rect x="48" y="50" width="4" height="45" fill="#2a9d8f"/>\n  <g fill="#ff8fab">\n    <circle cx="50" cy="25" r="13"/>\n    <circle cx="35" cy="40" r="13"/>\n    <circle cx="65" cy="40" r="13"/>\n    <circle cx="42" cy="56" r="13"/>\n    <circle cx="58" cy="56" r="13"/>\n  </g>\n  <circle cx="50" cy="42" r="9" fill="#ffd166"/>\n</svg>',
+     "Press Preview to see it. Five pink circles around a yellow middle."),
+]
+
+
 def code_intents(items):
     return [(qs, [f"{intro}\n```{lang}\n{code}\n```\n{note}"]) for qs, intro, lang, code, note in items]
 
 
 def known_words():
     """Every word users ask with in the training data; the app fixes typos toward these."""
-    return sorted({w for qs, _ in BASIC + SAFETY + UNKNOWN + MORE + code_intents(CODE) for q in qs for w in q.split() if w.isalpha()})
+    return sorted({w for qs, _ in BASIC + SAFETY + UNKNOWN + MORE + code_intents(CODE + IMAGES) for q in qs for w in q.split() if w.isalpha()})
 
 
 TIERS = {
     1: BASIC + SAFETY + UNKNOWN,
-    2: BASIC + SAFETY + UNKNOWN + MORE + code_intents(CODE[:12]),
-    3: BASIC + SAFETY + UNKNOWN + MORE + code_intents(CODE),
+    2: BASIC + SAFETY + UNKNOWN + MORE + code_intents(CODE[:12] + IMAGES[:3]),
+    3: BASIC + SAFETY + UNKNOWN + MORE + code_intents(CODE + IMAGES),
 }

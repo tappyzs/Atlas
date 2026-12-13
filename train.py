@@ -15,7 +15,7 @@ PAD, END = "~", "\x03"  # padding before a conversation; marks the end of an ans
 MODELS = {
     "puff-1.0": dict(name="Puff 1.0", ctx=32, emb=16, hidden=[128], tier=1, dialogues=6000, steps=15000),
     "puff-2.3": dict(name="Puff 2.3", ctx=64, emb=16, hidden=[320], tier=2, dialogues=16000, steps=30000),
-    "puff-5.5": dict(name="Puff 5.5", ctx=128, emb=16, hidden=[768, 384], tier=3, dialogues=30000, steps=45000),
+    "puff-5.5": dict(name="Puff 5.5", ctx=128, emb=16, hidden=[768, 384], tier=3, dialogues=30000, steps=36000),
 }
 
 
@@ -32,14 +32,13 @@ def typo(q, rnd):
 def corpus(intents, n, seed=0):
     rnd = random.Random(seed)
     out = []
+    # No random-gibberish examples: they made short real messages like "hey" look like nonsense.
+    # The app catches unknown words itself and fixes typos before the model sees them.
     for _ in range(n):
-        if rnd.random() < 0.05:  # random gibberish -> "I didn't get that"
-            q, a = "".join(rnd.choice(string.ascii_lowercase + " ") for _ in range(rnd.randint(3, 15))).strip(), rnd.choice(FALLBACK)
-        else:
-            qs, answers = rnd.choice(intents)
-            q, a = rnd.choice(qs), rnd.choice(answers)
-            if rnd.random() < 0.3: q = typo(q, rnd)
-            q = rnd.choice(["", "", "", "please ", "can you ", "pls "]) + q + rnd.choice(["", "", "?", "!", " please"])
+        qs, answers = rnd.choice(intents)
+        q, a = rnd.choice(qs), rnd.choice(answers)
+        if len(q) >= 6 and rnd.random() < 0.15: q = typo(q, rnd)
+        q = rnd.choice(["", "", "", "please ", "can you ", "pls "]) + q + rnd.choice(["", "", "?", "!", " please"])
         out.append((f"u: {q}\na: ", a + END))
     return out
 
