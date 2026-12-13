@@ -27,8 +27,8 @@ a{color:var(--accent)}
   <h2>The short version</h2>
   <ul>
     <li>Atlas is free. There are no ads and no tracking.</li>
-    <li>We only store what the app needs to work: your login and your settings.</li>
-    <li>The Puff AI runs inside your browser. Your messages are not sent to an AI company.</li>
+    <li>We only store what the app needs to work: your account, your chats and your settings.</li>
+    <li>To answer you, your messages (and any images you add) are sent to an AI model on our servers.</li>
   </ul>
 
   <h2>What we store in your browser</h2>
@@ -37,24 +37,25 @@ a{color:var(--accent)}
     <tr><th>What</th><th>Why</th><th>How long</th></tr>
     <tr><td>Login session (from Supabase, our login provider)</td><td>Keeps you signed in</td><td>Until you sign out</td></tr>
     <tr><td>Your settings (model, think level, typing speed and so on)</td><td>Remembers your choices</td><td>Until you clear your browser data</td></tr>
-    <tr><td>Guest chats and the free-message count</td><td>Lets you try Atlas without an account</td><td>Until you clear your browser data</td></tr>
-    <tr><td>Whether you closed the cookie notice</td><td>So we don't show it again</td><td>Until you clear your browser data</td></tr>
+    <tr><td>Whether you accepted the cookie notice</td><td>So we don't show it again</td><td>Until you clear your browser data</td></tr>
   </table>
   <p>Because all of these are strictly necessary for the app to work, we show a notice instead of asking for consent.</p>
 
   <h2>What we store on our servers</h2>
-  <p>If you create an account, we store your email address, a securely hashed password, and the chats you save. Your chats are protected so only your account can read them. Delete a chat and it is gone from our database.</p>
-  <p>Accounts and chats are stored with <a href="https://supabase.com/privacy">Supabase</a>. The website is hosted by <a href="https://vercel.com/legal/privacy-policy">Vercel</a>, which keeps standard server logs.</p>
+  <p>If you create an account, we store your email address, username, a securely hashed password, your chats (including images you add), any skills you install, whether you want weekly updates, and a daily message count. Guests get a temporary anonymous account. Your chats are protected so only your account can read them, unless you choose to share one: anyone with a share link can read that chat until you stop sharing it. Delete a chat and it is gone from our database.</p>
+  <p>Accounts and chats are stored with <a href="https://supabase.com/privacy">Supabase</a>. The website and AI requests run on <a href="https://vercel.com/legal/privacy-policy">Vercel</a>, which keeps standard server logs.</p>
+
+  <h2>How the AI works</h2>
+  <p>Puff is powered by open Qwen models (by Alibaba) with Atlas's own instructions. When you send a message, the conversation is sent through Vercel AI Gateway to the company hosting the model, which generates the answer. If you use voice input, your browser may send your audio to its own speech service (Google, for Chrome) to turn it into text.</p>
 
   <h2>What we never do</h2>
   <ul>
-    <li>Sell or share your data.</li>
+    <li>Sell your data.</li>
     <li>Show ads or use tracking cookies.</li>
-    <li>Send your messages to an outside AI service: the Puff models run on your own device.</li>
   </ul>
 
   <h2>Your choices</h2>
-  <p>You can delete any chat with the × next to it. To delete your whole account, contact the site owner. You can clear everything Atlas stored in your browser by clearing this site's data in your browser settings.</p>
+  <p>You can delete any chat with the trash button next to it, download or export a chat from the side panel, and stop sharing a chat at any time. To delete your whole account, contact the site owner through <a href="https://github.com/tappyzs/Atlas">github.com/tappyzs/Atlas</a>. You can clear everything Atlas stored in your browser by clearing this site's data in your browser settings.</p>
 </main>
 </body>
 </html>

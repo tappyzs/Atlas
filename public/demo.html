@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Atlas Demo</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <style>
 /* A vertical 9:16 screen to screen-record for TikTok: it plays a real conversation with Puff. */
 :root{--accent:#8b7bff}
@@ -11,12 +11,13 @@
 body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0e0c1a;color:#f2f0ff;font:16px/1.5 ui-sans-serif,system-ui,"Segoe UI",sans-serif;overflow:hidden}
 #stage{position:relative;height:100vh;aspect-ratio:9/16;max-width:100vw;background:radial-gradient(120% 60% at 50% 0%,#3b2f8f 0%,#1a1538 45%,#0e0c1a 100%);display:flex;flex-direction:column;padding:4vh 4.5vh 3vh;gap:2vh}
 header{text-align:center}
-header .mascot{display:block;margin:0 auto 1vh;width:13vh;height:auto}
-h1{margin:0;font-size:5vh;font-family:Georgia,serif;font-weight:400;letter-spacing:.02em}
+#hero{display:flex;justify-content:center;margin-bottom:1vh}
+#hero .mascot{width:13vh;height:auto}
+h1{margin:0;font-size:5vh;font-family:Georgia,serif;font-weight:400}
 .sub{margin:.3vh 0 0;color:#c9c2ff;font-size:2vh}
 #chat{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;gap:1.6vh;font-size:2.1vh}
 .u{align-self:flex-end;background:#5b4bd6;padding:1.2vh 2vh;border-radius:2.2vh 2.2vh .6vh 2.2vh;max-width:80%}
-.a{align-self:flex-start;max-width:100%;width:100%}
+.a{align-self:flex-start;width:100%}
 .a .who{display:flex;align-items:center;gap:1vh;color:#c9c2ff;font-size:1.6vh;margin-bottom:.6vh}
 .a .who .mascot{width:3vh;height:auto}
 .a .bot{background:#ffffff12;border:1px solid #ffffff1f;padding:1.4vh 1.8vh;border-radius:.6vh 2.2vh 2.2vh 2.2vh;font-family:Georgia,serif}
@@ -27,15 +28,14 @@ h1{margin:0;font-size:5vh;font-family:Georgia,serif;font-weight:400;letter-spaci
 .code-bar span:last-child{display:flex;gap:.6vh}
 .code-bar button{background:#ffffff14;color:#fff;border:1px solid #ffffff26;border-radius:.6vh;font:1.3vh ui-sans-serif,system-ui,sans-serif;padding:.3vh 1vh}
 .code-bar .run{background:var(--accent);border-color:var(--accent)}
-.code pre{margin:0;padding:1.2vh 1.4vh;font:1.55vh/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;color:#e9e6ff}
-.code code{font-family:inherit}
+.code pre{margin:0;padding:1.2vh 1.4vh;font:1.5vh/1.45 ui-monospace,Consolas,monospace;white-space:pre-wrap;color:#e9e6ff;max-height:30vh;overflow:hidden}
 .viewer{display:block;width:100%;height:24vh;border:0;background:#fff}
 #input{display:flex;align-items:center;gap:1vh;background:#ffffff12;border:1px solid #ffffff26;border-radius:2.4vh;padding:1.2vh 1.2vh 1.2vh 2vh;font-size:2vh;min-height:6vh}
-#typed{flex:1;color:#fff}
-#typed:empty::before{content:"Ask Puff anything…";color:#ffffff66}
+#typed{flex:1}
+#typed:empty::before{content:"Message Puff…";color:#ffffff66}
 #typed.cursor::after{content:"";display:inline-block;width:.25vh;height:2.2vh;background:#fff;margin-left:2px;vertical-align:middle;animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
-#input b{background:var(--accent);border-radius:1.4vh;width:4.6vh;height:4.6vh;display:grid;place-items:center;font-size:2.4vh}
+#input b{background:var(--accent);border-radius:50%;width:4.6vh;height:4.6vh;display:grid;place-items:center;font-size:2.4vh}
 footer{text-align:center}
 .cta{display:inline-block;background:#fff;color:#2b2170;font-weight:700;padding:1.3vh 3vh;border-radius:3vh;font-size:2.5vh}
 .small{color:#c9c2ff;font-size:1.6vh;margin-top:.8vh}
@@ -51,35 +51,47 @@ footer{text-align:center}
   <header>
     <div id="hero"></div>
     <h1>Atlas</h1>
-    <p class="sub">An AI trained from scratch · runs in your browser</p>
+    <p class="sub">Free AI that chats, codes &amp; draws</p>
   </header>
   <div id="chat" aria-live="polite"></div>
   <div id="input"><span id="typed"></span><b>↑</b></div>
   <footer>
     <div class="cta">Try it free → <span id="host"></span></div>
-    <div class="small">Free · no ads · writes code &amp; draws pictures · made by tappyzs on GitHub</div>
+    <div class="small">Free · no ads · made by tappyzs · github.com/tappyzs/Atlas</div>
   </footer>
   <button id="start">▶ Tap to start the demo<small>Start your screen recording first. Press F for fullscreen.</small></button>
 </div>
 <script type="module">
-import { loadModel, think } from './puff.js';
-import { esc, mascot, typewrite, handleCodeClick } from './ui.js';
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
+import { streamChat } from '/api.js';
+import { esc, mascot, revealer, handleCodeClick } from '/ui.js';
 
+const sb = createClient('https://lsxntdpzcksuhiddmiwj.supabase.co', 'sb_publishable_SfhPdn_yELq1vyRUUkm7vA_MgbINg93');
 const $ = id => document.getElementById(id), chat = $('chat');
-const SCRIPT = ['hey', 'write a calculator in python', 'draw a cat', 'tell me a joke'];
+const SCRIPT = ['hey!', 'write a tiny python calculator', 'draw a cute cat', 'tell me a joke'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 $('host').textContent = location.host || 'aatlass.vercel.app';
 $('hero').innerHTML = mascot({size: 120});
 chat.onclick = handleCodeClick;
 document.addEventListener('keydown', e => { if (e.key === 'f') document.documentElement.requestFullscreen?.(); });
 
-async function pickModel() {
-  for (const id of ['puff-5.5', 'puff-2.3']) { try { return await loadModel(id); } catch {} }
-  throw new Error('No Puff model available');
+async function token() {
+  let {data: {session}} = await sb.auth.getSession();
+  if (!session) { const {data, error} = await sb.auth.signInAnonymously(); if (error) throw error; session = data.session; }
+  return session.access_token;
+}
+// Each answer comes from the real model once, then replays on later loops (keeps the demo free).
+const answers = new Map();
+async function answer(question, view) {
+  if (!answers.has(question)) {
+    const r = await streamChat({token: await token(), payload: {model: 'puff-5.5', think: 'off', messages: [{role: 'user', content: question}]}, onDelta: t => view.set(t)});
+    answers.set(question, r.text);
+  }
+  view.set(answers.get(question));
+  await view.end();
 }
 
 async function play() {
-  const M = await pickModel();
   for (;;) {
     for (const question of SCRIPT) {
       const typed = $('typed'); typed.classList.add('cursor');
@@ -88,23 +100,23 @@ async function play() {
       typed.textContent = ''; typed.classList.remove('cursor');
       chat.insertAdjacentHTML('beforeend', `<div class="u">${esc(question)}</div>`);
       const a = document.createElement('div'); a.className = 'a';
-      a.innerHTML = `<div class="who">${mascot({size: 24})}${esc(M.name)}</div><div class="thinking">${mascot({size: 32, bounce: true})}Thinking…</div>`;
+      a.innerHTML = `<div class="who">${mascot({size: 24})}Puff 5.5</div><div class="thinking">${mascot({size: 32, bounce: true})}Thinking…</div>`;
       chat.appendChild(a);
       $('hero').firstChild.classList.add('bounce');
-      const [r] = await Promise.all([think(M, question, {think: 'medium', maxLen: 800, temp: 0.66}), sleep(900)]);
+      await sleep(700);
+      const bot = document.createElement('div'); bot.className = 'bot';
+      a.lastChild.replaceWith(bot);
+      await answer(question, revealer(bot, 'normal'));
       $('hero').firstChild.classList.remove('bounce');
-      a.lastChild.remove();
-      const bot = document.createElement('div'); bot.className = 'bot'; a.appendChild(bot);
-      await typewrite(bot, r.answer, 'normal');
       a.querySelector('.run')?.click();  // show drawings and run code automatically
-      await sleep(a.querySelector('.code') ? 4200 : 2200);
+      await sleep(a.querySelector('.code') ? 4500 : 2500);
       while (chat.children.length > 4) chat.firstChild.remove();
     }
     await sleep(1500);
     chat.innerHTML = '';
   }
 }
-$('start').onclick = () => { $('start').remove(); play().catch(e => { chat.textContent = e.message; }); };
+$('start').onclick = () => { $('start').remove(); play().catch(e => { chat.innerHTML = `<div class="u">${esc(e.message)}</div>`; }); };
 </script>
 </body>
 </html>

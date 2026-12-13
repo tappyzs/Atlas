@@ -3,137 +3,206 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Atlas</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="description" content="Atlas: a free AI assistant that chats, writes code and draws with code. Made by tappyzs.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <style>
-:root{color-scheme:light dark;--bg:#faf9f5;--side:#f3f1ea;--panel:#fff;--text:#1f1e1d;--muted:#73726c;--line:#e5e3da;--accent:#6d5ce8;--user:#ebe8f7;--code:#f5f4ef;--err:#c0392b}
-@media (prefers-color-scheme:dark){:root{--bg:#262624;--side:#1f1e1d;--panel:#30302e;--text:#eceae4;--muted:#a3a19a;--line:#3e3e3a;--user:#35315a;--code:#1f1e1d;--err:#ff7b6b}}
+:root{color-scheme:light dark;--bg:#faf9f5;--side:#f3f1ea;--panel:#fff;--text:#1f1e1d;--muted:#73726c;--line:#e5e3da;--accent:#6d5ce8;--accent2:#8b7bff;--user:#ebe8f7;--code:#f5f4ef;--err:#c0392b;--ok:#2a9d6f;--hover:#0000000a}
+@media (prefers-color-scheme:dark){:root{--bg:#232321;--side:#1b1b1a;--panel:#2c2c2a;--text:#eceae4;--muted:#a3a19a;--line:#3a3a37;--user:#35315a;--code:#1b1b1a;--err:#ff7b6b;--ok:#5fd3a2;--hover:#ffffff0d}}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 ui-sans-serif,system-ui,"Segoe UI",sans-serif;height:100vh}
-button{font:inherit;cursor:pointer}
-.primary{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px}
-.primary:disabled{opacity:.5}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 ui-sans-serif,system-ui,"Segoe UI",sans-serif;overflow:hidden}
+button{font:inherit;cursor:pointer;color:inherit}
+input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent)}
+.primary{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:500}
+.primary:disabled{opacity:.5;cursor:default}
+.secondary{background:none;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.danger{background:var(--err);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-weight:500}
 .link{background:none;border:0;color:var(--accent);padding:0;font-size:14px}
-
-/* ---- auth ---- */
-#auth{min-height:100vh;display:grid;place-items:center;padding:16px;position:relative;overflow:hidden}
-#auth::before,#auth::after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;filter:blur(80px);opacity:.35;z-index:0;animation:drift 14s ease-in-out infinite alternate}
-#auth::before{background:#8b7bff;top:-120px;left:-100px}
-#auth::after{background:#ff9ec7;bottom:-140px;right:-120px;animation-delay:-7s}
-@keyframes drift{to{transform:translate(60px,40px) scale(1.15)}}
-.card{position:relative;z-index:1;width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 10px 40px #0000001f;animation:pop .5s cubic-bezier(.2,.9,.3,1.15)}
-@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.97)}}
-.card form:not([hidden]){animation:rise .35s ease}
-@keyframes rise{from{opacity:0;transform:translateY(8px)}}
-.card .logo{display:flex;justify-content:center;margin:0 auto 8px}
-.card .logo .mascot{animation:float 3s ease-in-out infinite}
-@keyframes float{50%{transform:translateY(-5px)}}
-.card .otp{font-size:26px;letter-spacing:10px;text-align:center;font-family:ui-monospace,Consolas,monospace}
-.card .sent{font-size:44px;text-align:center;width:84px;height:84px;line-height:84px;margin:0 auto 4px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);animation:pulse 1.6s ease-in-out infinite}
-@keyframes pulse{50%{transform:scale(1.08)}}
-.card button{transition:transform .1s,filter .15s}
-.card button:hover:not(:disabled){filter:brightness(1.08)}
-.card button:active:not(:disabled){transform:scale(.98)}
-.busy{position:relative;color:transparent!important;pointer-events:none}
-.busy::after{content:"";position:absolute;inset:0;margin:auto;width:18px;height:18px;border-radius:50%;border:2.5px solid #ffffff55;border-top-color:#fff;animation:spin .7s linear infinite}
-.secondary.busy::after{border-color:var(--line);border-top-color:var(--accent)}
-@keyframes spin{to{transform:rotate(360deg)}}
-.gh{display:inline-flex;align-items:center;gap:4px}
-#splash{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:8px;background:var(--bg);color:var(--muted);transition:opacity .3s}
-#splash p{margin:0;font-size:14px}
-#splash.gone{opacity:0}
-@media (prefers-reduced-motion:reduce){#auth::before,#auth::after,.card,.card form,.card .logo .mascot,.card .sent{animation:none!important}}
-.card h1{font-family:Georgia,serif;font-weight:400;font-size:26px;text-align:center;margin:0 0 4px}
-.card p{color:var(--muted);text-align:center;margin:0 0 18px;font-size:14px}
-.card form{display:flex;flex-direction:column;gap:12px}
-.card label{display:flex;flex-direction:column;gap:4px;font-size:14px}
-.card input{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
-.card input:focus{outline:2px solid var(--accent);outline-offset:-1px}
-.card .row{display:flex;justify-content:space-between;gap:8px}
-#msg{min-height:20px;font-size:14px;text-align:center;margin-top:12px}
-#msg.err{color:var(--err)}
-
-/* ---- chat ---- */
-#app{display:flex;height:100vh}
-aside{width:260px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px;padding:12px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;padding:4px 6px}
-.brand img{width:30px}
-.label{font-size:12px;color:var(--muted);padding:8px 8px 0}
-#chats{overflow-y:auto;flex:1}
-.chat{display:flex;align-items:center;border-radius:8px}
-.chat:hover,.chat.on{background:var(--line)}
-.chat button{background:none;border:0;color:var(--text)}
-.chat .open{flex:1;min-width:0;text-align:left;padding:7px 10px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.chat .del{opacity:0;color:var(--muted);padding:0 10px;font-size:16px}
-.chat:hover .del,.chat .del:focus{opacity:1}
-.me{border-top:1px solid var(--line);padding:10px 6px 0;font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
-.me span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-main{flex:1;min-width:0;display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:10px;padding:10px 16px;position:relative}
-#gear{margin-left:auto;background:none;border:1px solid var(--line);border-radius:8px;color:var(--text);width:34px;height:34px;font-size:17px}
-#gear[aria-expanded="true"]{background:var(--line)}
-#settings{position:absolute;right:16px;top:52px;z-index:3;width:min(300px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 8px 28px #00000026;display:flex;flex-direction:column;gap:12px;font-size:14px}
-#settings label{display:flex;flex-direction:column;gap:4px}
-#settings label span{display:flex;justify-content:space-between}
-#settings .check{flex-direction:row;align-items:center;gap:8px}
-#settings input[type=range]{accent-color:var(--accent)}
-#settings p{margin:0;color:var(--muted);font-size:12px}
-.thought{margin:2px 0 8px;font-size:13px;color:var(--muted)}
-.thought summary{cursor:pointer;width:fit-content}
-.thought div{white-space:pre-wrap;font:12px/1.5 ui-monospace,Consolas,monospace;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:6px}
-.hide-thoughts .thought{display:none}
-#menu{display:none;background:none;border:0;color:var(--text);font-size:22px}
-select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
-#log{flex:1;overflow-y:auto;padding:0 16px}
-.col{max-width:760px;margin:0 auto}
-.msg{margin:18px 0}
-.user{background:var(--user);padding:10px 16px;border-radius:14px;width:fit-content;max-width:85%;margin-left:auto;white-space:pre-wrap}
-.who{font-size:12px;color:var(--muted);margin-bottom:2px}
-.bot{font-family:Georgia,"Tiempos Text",serif;font-size:17px}
-.bot code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:var(--code);padding:1px 4px;border-radius:4px}
-.code{border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:10px 0;background:var(--code)}
-.code-bar{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 4px 12px;border-bottom:1px solid var(--line);font:12px ui-sans-serif,system-ui,sans-serif;color:var(--muted)}
-.code-bar span:last-child{display:flex;gap:6px}
-.code-bar button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;font:12px ui-sans-serif,system-ui,sans-serif;padding:3px 10px}
-.code-bar .run{background:var(--accent);border-color:var(--accent);color:#fff}
-.code pre{margin:0;padding:12px;overflow-x:auto;font:13px/1.5 ui-monospace,Consolas,monospace}
-.code pre code{background:none;padding:0;font-size:inherit}
-.viewer{display:block;width:100%;height:280px;border:0;border-top:1px solid var(--line);background:#fff;resize:vertical}
-.viewer.console{height:160px}
-.who{display:flex;align-items:center;gap:6px}
-.meta{font-size:12px;color:var(--muted);margin-top:4px}
-.thinking{display:flex;align-items:center;gap:10px}
+.icon{background:none;border:0;border-radius:8px;width:34px;height:34px;display:inline-grid;place-items:center;color:var(--muted);flex:none}
+.icon:hover{background:var(--hover);color:var(--text)}
+.icon svg{width:18px;height:18px}
+.field{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+.field:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .mascot{image-rendering:pixelated;flex:none}
 .mascot.bounce{animation:bob .5s ease-in-out infinite alternate}
 @keyframes bob{to{transform:translateY(-4px)}}
-@media (prefers-reduced-motion:reduce){.mascot.bounce{animation:none}}
-.limit{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
-.limit div{flex:1;min-width:200px}
-.secondary{background:none;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px}
+.busy{position:relative;color:transparent!important;pointer-events:none}
+.busy::after{content:"";position:absolute;inset:0;margin:auto;width:18px;height:18px;border-radius:50%;border:2.5px solid #ffffff55;border-top-color:#fff;animation:spin .7s linear infinite}
+.secondary.busy::after,.link.busy::after{border-color:var(--line);border-top-color:var(--accent)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---- loading ---- */
+#splash{position:fixed;inset:0;z-index:50;display:grid;place-content:center;justify-items:center;gap:8px;background:var(--bg);color:var(--muted);transition:opacity .3s}
+#splash p{margin:0;font-size:14px}
+#splash.gone{opacity:0}
+
+/* ---- sign in ---- */
+#auth{position:fixed;inset:0;display:grid;place-items:center;padding:16px;overflow:auto}
+#auth::before,#auth::after{content:"";position:fixed;width:420px;height:420px;border-radius:50%;filter:blur(80px);opacity:.33;animation:drift 14s ease-in-out infinite alternate;pointer-events:none}
+#auth::before{background:#8b7bff;top:-120px;left:-100px}
+#auth::after{background:#ff9ec7;bottom:-140px;right:-120px;animation-delay:-7s}
+@keyframes drift{to{transform:translate(60px,40px) scale(1.15)}}
+.card{position:relative;z-index:1;width:100%;max-width:390px;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:0 10px 40px #0000001f;animation:pop .5s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.97)}}
+.card .logo{display:flex;justify-content:center;margin-bottom:6px}
+.card .logo .mascot{animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-5px)}}
+.card h1{font-family:Georgia,serif;font-weight:400;font-size:26px;text-align:center;margin:0 0 4px}
+.card>p{color:var(--muted);text-align:center;margin:0 0 18px;font-size:14px}
+.card form{display:flex;flex-direction:column;gap:12px}
+.card form:not([hidden]){animation:rise .35s ease}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.card label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.card .check{flex-direction:row;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.card .otp{font-size:26px;letter-spacing:10px;text-align:center;font-family:ui-monospace,Consolas,monospace}
+.card .row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.card .sent{font-size:44px;text-align:center;width:84px;height:84px;line-height:84px;margin:0 auto 4px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.hintline{font-size:12px;color:var(--muted);min-height:16px}
+.hintline.bad{color:var(--err)}.hintline.good{color:var(--ok)}
 .or{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
 .or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+#msg{min-height:20px;font-size:14px;text-align:center;margin-top:12px}
+#msg.err{color:var(--err)}
 .foot{text-align:center;font-size:12px;color:var(--muted);margin-top:8px}
-a{color:var(--accent)}
-.links{font-size:12px;color:var(--muted);padding:6px 6px 0}
-#cookie{position:fixed;left:16px;right:16px;bottom:16px;z-index:5;max-width:640px;margin:0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;box-shadow:0 8px 28px #00000030}
-#cookie span{flex:1;min-width:220px}
-#cookie .primary{padding:6px 16px}
+.gh{display:inline-flex;align-items:center;gap:4px}
+
+/* ---- app layout ---- */
+#app{display:flex;height:100%}
+#side{width:270px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:12px;gap:10px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:18px;padding:2px 4px}
+.brand .icon{margin-left:auto}
+#newChat{display:flex;align-items:center;justify-content:center;gap:8px}
+#search{background:var(--panel)}
+.label{font-size:12px;color:var(--muted);padding:2px 6px;text-transform:uppercase;letter-spacing:.04em}
+#chats{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:2px;margin:0 -4px;padding:0 4px}
+.chat{display:flex;align-items:center;border-radius:9px}
+.chat:hover,.chat.on{background:var(--hover)}
+.chat.on{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.chat .open{flex:1;min-width:0;text-align:left;background:none;border:0;padding:8px 10px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat .del{opacity:0;width:28px;height:28px}
+.chat:hover .del,.chat .del:focus-visible{opacity:1}
+.empty-list{color:var(--muted);font-size:13px;padding:8px}
+#me{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:10px;position:relative}
+.avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--accent2),#ff9ec7);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.meText{flex:1;min-width:0;line-height:1.3}
+.meText b,.meText span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meText span{font-size:12px;color:var(--muted)}
+@media (min-width:761px){#closeSide{display:none}}
+#userMenu{position:absolute;bottom:52px;left:0;right:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 8px 28px #0000002a;z-index:5}
+#userMenu button,#userMenu a{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:8px 10px;font-size:14px;color:var(--text);text-decoration:none}
+#userMenu button:hover,#userMenu a:hover{background:var(--hover)}
+
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid transparent}
+#chatTitle{flex:1;min-width:0;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:4px}
+#openSide{display:none}
+#log{flex:1;overflow-y:auto;padding:0 16px}
+.col{max-width:780px;margin:0 auto}
+.msg{margin:20px 0;animation:rise .25s ease}
+.user{background:var(--user);padding:10px 16px;border-radius:18px 18px 6px 18px;width:fit-content;max-width:85%;margin-left:auto;white-space:pre-wrap;word-break:break-word}
+.user .imgs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.user .imgs img{width:120px;height:120px;object-fit:cover;border-radius:10px}
+.who{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);margin-bottom:4px}
+.bot{font-family:Georgia,"Tiempos Text",serif;font-size:16.5px;line-height:1.65;word-break:break-word}
+.bot code{font-family:ui-monospace,Consolas,monospace;font-size:.86em;background:var(--code);padding:1px 4px;border-radius:4px}
+.code{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:10px 0;background:var(--code)}
+.code-bar{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 4px 12px;border-bottom:1px solid var(--line);font:12px ui-sans-serif,system-ui,sans-serif;color:var(--muted)}
+.code-bar span:last-child{display:flex;gap:6px}
+.code-bar button{background:var(--panel);border:1px solid var(--line);border-radius:6px;font:12px ui-sans-serif,system-ui,sans-serif;padding:3px 10px}
+.code-bar .run{background:var(--accent);border-color:var(--accent);color:#fff}
+.code pre{margin:0;padding:12px;overflow-x:auto;font:13px/1.5 ui-monospace,Consolas,monospace}
+.code pre code{background:none;padding:0;font-size:inherit}
+.viewer{display:block;width:100%;height:300px;border:0;border-top:1px solid var(--line);background:#fff;resize:vertical}
+.viewer.console{height:160px}
+.thought{margin:0 0 8px;font-size:13px;color:var(--muted)}
+.thought summary{cursor:pointer;width:fit-content;list-style:none;display:flex;align-items:center;gap:6px}
+.thought summary::before{content:"›";display:inline-block;transition:transform .2s}
+.thought[open] summary::before{transform:rotate(90deg)}
+.thought div{white-space:pre-wrap;font-size:13px;line-height:1.5;border-left:2px solid var(--line);padding:4px 0 4px 12px;margin-top:6px;max-height:320px;overflow:auto}
+.hide-thoughts .thought{display:none}
+.actions{display:flex;align-items:center;gap:2px;margin-top:6px;font-size:12px;color:var(--muted)}
+.actions .icon{width:28px;height:28px}
+.actions .icon svg{width:15px;height:15px}
+.actions .stats{margin-left:6px}
+.thinking{display:flex;align-items:center;gap:10px;color:var(--muted);font-style:italic;font-family:ui-sans-serif,system-ui,sans-serif;font-size:14px}
 .note{color:var(--muted);font-style:italic;font-size:14px}
-.empty{text-align:center;margin-top:18vh}
+.error{color:var(--err);font-family:ui-sans-serif,system-ui,sans-serif;font-size:14px}
+.empty{text-align:center;margin-top:14vh}
 .empty .mascot{margin:0 auto}
-.empty h1{font-family:Georgia,serif;font-weight:400;font-size:28px;margin:12px 0 4px}
-.empty p{color:var(--muted);margin:0}
-#f{padding:12px 16px 20px}
-.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 10px 10px 16px;display:flex;gap:8px;align-items:flex-end;box-shadow:0 2px 12px #0000000d}
-textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text);font:inherit;max-height:200px}
-#send{background:var(--accent);color:#fff;border:0;border-radius:10px;width:36px;height:36px;font-size:18px}
+.empty h1{font-family:Georgia,serif;font-weight:400;font-size:30px;margin:12px 0 4px}
+.empty p{color:var(--muted);margin:0 0 16px}
+.ideas{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.ideas button{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:14px}
+.ideas button:hover{border-color:var(--accent)}
+.limit{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.limit div{flex:1;min-width:200px}
+
+/* ---- composer ---- */
+#f{padding:8px 16px 16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:10px 10px 8px 14px;box-shadow:0 2px 14px #0000000f;transition:border-color .15s}
+.box:focus-within{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+#atts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.att{position:relative}
+.att img{width:56px;height:56px;object-fit:cover;border-radius:10px;display:block}
+.att button{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:0;background:var(--text);color:var(--bg);font-size:12px;line-height:20px;padding:0}
+#q{width:100%;border:0;outline:0;resize:none;background:none;max-height:220px;padding:4px 0}
+.tools{display:flex;align-items:center;gap:4px;margin-top:4px}
+#model{margin-left:auto;background:none;border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:13px;max-width:190px}
+#send{background:var(--accent);color:#fff;border:0;border-radius:50%;width:36px;height:36px;display:grid;place-items:center}
+#send svg{width:18px;height:18px}
 #send:disabled{opacity:.4}
+#mic.on{color:var(--err);background:color-mix(in srgb,var(--err) 14%,transparent)}
 .hint{text-align:center;color:var(--muted);font-size:12px;margin-top:6px}
-@media (max-width:700px){
-  aside{position:fixed;inset:0 auto 0 0;z-index:2;transform:translateX(-100%);transition:transform .2s}
-  aside.open{transform:none}
-  #menu{display:block}
+
+/* ---- right panel ---- */
+#panel{width:320px;flex:none;border-left:1px solid var(--line);background:var(--side);overflow-y:auto;padding:12px 16px 24px}
+#panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 0 8px;font-weight:600}
+#panel .top{display:flex;align-items:center;justify-content:space-between}
+#panel .top b{font-size:16px}
+.stat{display:flex;justify-content:space-between;font-size:14px;padding:3px 0}
+.stat span:first-child{color:var(--muted)}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:6px 0 4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent2),#ff9ec7);width:0;transition:width .4s}
+.small{font-size:12px;color:var(--muted)}
+#panel label{display:flex;flex-direction:column;gap:4px;font-size:14px;margin-bottom:10px}
+#panel label span{display:flex;justify-content:space-between}
+#panel select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+#panel input[type=range]{accent-color:var(--accent)}
+#panel .check{flex-direction:row;align-items:center;gap:8px}
+.btns{display:flex;flex-direction:column;gap:6px}
+.btns button{text-align:left;display:flex;align-items:center;gap:8px;background:var(--panel)}
+.skill{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:6px;font-size:14px}
+.skill b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qr{background:#fff;border-radius:12px;padding:10px;width:180px;margin:8px 0}
+.qr img{width:160px;height:160px;display:block}
+code.secret{font-size:12px;word-break:break-all}
+
+/* ---- dialog, toast, cookies ---- */
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text);padding:22px;width:min(420px,calc(100vw - 32px));box-shadow:0 20px 60px #00000040}
+dialog::backdrop{background:#0008;backdrop-filter:blur(2px)}
+dialog[open]{animation:pop .25s ease}
+dialog h3{margin:0 0 6px;font-size:18px}
+dialog p{margin:0 0 16px;color:var(--muted)}
+dialog .row{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+#toast{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:60;background:var(--text);color:var(--bg);padding:8px 16px;border-radius:999px;font-size:14px;box-shadow:0 6px 20px #0003;animation:pop .2s ease}
+#cookie{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:40;width:max-content;max-width:calc(100vw - 24px);display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 6px 6px 16px;font-size:13px;box-shadow:0 8px 28px #00000030}
+#cookie .primary{padding:6px 16px;border-radius:999px}
+.shared-banner{display:flex;align-items:center;gap:10px;justify-content:center;flex-wrap:wrap;padding:10px;background:color-mix(in srgb,var(--accent) 12%,transparent);font-size:14px}
+body.shared #side,body.shared #f,body.shared #panel,body.shared #togglePanel{display:none}
+
+@media (max-width:1100px){#panel{position:fixed;right:0;top:0;bottom:0;z-index:20;box-shadow:-10px 0 40px #0003}}
+@media (max-width:760px){
+  #side{position:fixed;inset:0 auto 0 0;z-index:30;transform:translateX(-100%);transition:transform .2s;box-shadow:10px 0 40px #0003}
+  #side.open{transform:none}
+  #openSide{display:inline-grid}
+  #panel{width:100%}
+  #cookie{border-radius:16px;flex-wrap:wrap;justify-content:center;text-align:center;padding:10px}
+  #model{max-width:130px}
 }
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -144,11 +213,11 @@ textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text)
   <div class="card">
     <div class="logo" id="authMascot"></div>
     <h1 id="authTitle">Welcome to Atlas</h1>
-    <p id="authSub">Sign in to start chatting.</p>
+    <p id="authSub"></p>
 
     <form id="signin">
-      <label>Email <input name="email" type="email" autocomplete="email" required></label>
-      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <label>Email <input class="field" name="email" type="email" autocomplete="email" required></label>
+      <label>Password <input class="field" name="password" type="password" autocomplete="current-password" required></label>
       <button class="primary">Sign in</button>
       <button type="button" class="secondary" data-magic>✉ Email me a magic link instead</button>
       <div class="row"><button type="button" class="link" data-go="signup">Create a free account</button><button type="button" class="link" data-go="forgot">Forgot password?</button></div>
@@ -157,24 +226,26 @@ textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text)
     </form>
 
     <form id="signup" hidden>
-      <label>Email <input name="email" type="email" autocomplete="email" required></label>
-      <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-      <label>Confirm password <input name="confirm" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Username <input class="field" name="username" autocomplete="username" minlength="3" maxlength="20" required><span class="hintline" id="unameHint">3–20 characters: a–z, 0–9, _ and .</span></label>
+      <label>Email <input class="field" name="email" type="email" autocomplete="email" required></label>
+      <label>Password <input class="field" name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Confirm password <input class="field" name="confirm" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label class="check"><input type="checkbox" name="weekly"> Send me weekly Atlas updates</label>
       <button class="primary">Create account</button>
       <div class="row"><button type="button" class="link" data-go="signin">I already have an account</button></div>
     </form>
 
     <form id="verify" hidden>
-      <label>6-digit code from your email <input class="otp" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
+      <label>6-digit code from your email <input class="field otp" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
       <button class="primary">Verify email</button>
       <button type="button" class="secondary" data-magic>✉ Send me a magic link instead</button>
-      <div class="row"><button type="button" class="link" id="resend">Resend code</button><button type="button" class="link" data-go="signin">Back</button></div>
+      <div class="row"><button type="button" class="link" id="resend">Resend email</button><button type="button" class="link" data-go="signin">Back</button></div>
     </form>
 
     <form id="forgot" hidden>
-      <label>Email <input name="email" type="email" autocomplete="email" required></label>
-      <button class="primary">Send a code to reset my password</button>
-      <button type="button" class="secondary" data-magic>✉ Just log me in with a magic link</button>
+      <label>Email <input class="field" name="email" type="email" autocomplete="email" required></label>
+      <button type="button" class="primary" data-magic>✉ Log me in with a magic link</button>
+      <button class="secondary">Reset my password instead</button>
       <div class="row"><button type="button" class="link" data-go="signin">Back</button></div>
     </form>
 
@@ -185,73 +256,147 @@ textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text)
     </form>
 
     <form id="reset" hidden>
-      <label>Code from your email <input class="otp" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
-      <label>New password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-      <label>Confirm new password <input name="confirm" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Code from your email <input class="field otp" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
+      <label>New password <input class="field" name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Confirm new password <input class="field" name="confirm" type="password" autocomplete="new-password" minlength="8" required></label>
       <button class="primary">Set new password</button>
       <div class="row"><button type="button" class="link" data-go="signin">Back</button></div>
     </form>
 
+    <form id="mfa" hidden>
+      <label>Code from your authenticator app <input class="field otp" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+      <button class="primary">Continue</button>
+      <div class="row"><button type="button" class="link" id="mfaCancel">Sign out</button></div>
+    </form>
+
+    <form id="pick" hidden>
+      <label>Username <input class="field" name="username" autocomplete="username" minlength="3" maxlength="20" required><span class="hintline" id="pickHint">3–20 characters: a–z, 0–9, _ and .</span></label>
+      <button class="primary">Save username</button>
+    </form>
+
     <div id="msg" role="status"></div>
-    <div class="foot">Atlas is free · <a href="privacy.html">Cookie policy</a> · <a class="gh" href="https://github.com/tappyzs/Atlas" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg> Made by tappyzs</a></div>
+    <div class="foot">Atlas is free · <a href="/privacy">Cookie policy</a> · <a class="gh" href="https://github.com/tappyzs/Atlas" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg> Made by tappyzs</a></div>
   </div>
 </div>
 
-<div id="cookie" role="region" aria-label="Cookie notice" hidden>
-  <span>Atlas only uses essential storage to keep you signed in and remember your settings. No ads, no tracking.</span>
-  <a href="privacy.html">Cookie policy</a>
-  <button class="primary" id="cookieOk" type="button">OK</button>
-</div>
-
 <div id="app" hidden>
-  <aside id="side">
-    <div class="brand"><img src="icon.svg" alt=""> Atlas</div>
-    <button class="primary" id="new">+ New chat</button>
+  <aside id="side" aria-label="Chats">
+    <div class="brand"><span id="brandMascot"></span>Atlas<button class="icon" id="closeSide" aria-label="Close sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button></div>
+    <button class="primary" id="newChat"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New chat</button>
+    <input class="field" id="search" type="search" placeholder="Search chats" aria-label="Search chats">
     <div class="label">Recents</div>
     <div id="chats"></div>
-    <div class="me"><span id="email"></span><button class="link" id="signout">Sign out</button></div>
-    <div class="links"><a href="privacy.html">Cookie policy</a> · <a href="demo.html">Demo</a> · <a href="https://github.com/tappyzs/Atlas" target="_blank" rel="noopener">GitHub</a></div>
-  </aside>
-  <main>
-    <header>
-      <button id="menu" aria-label="Menu">☰</button>
-      <select id="model" aria-label="Model">
-        <option value="puff-5.5">Puff 5.5 · smartest, writes code</option>
-        <option value="puff-2.3">Puff 2.3 · balanced</option>
-        <option value="puff-1.0">Puff 1.0 · tiny and fast</option>
-      </select>
-      <button id="gear" aria-label="Settings" aria-expanded="false" aria-controls="settings">⚙</button>
-      <div id="settings" hidden>
-        <label>Think level
-          <select id="think">
-            <option value="off">Off · answer right away</option>
-            <option value="low">Low · 3 ideas</option>
-            <option value="medium">Medium · 6 ideas</option>
-            <option value="high">High · 12 ideas (slower)</option>
-          </select>
-        </label>
-        <label>Typing speed
-          <select id="speed">
-            <option value="slow">Slow</option>
-            <option value="normal">Normal</option>
-            <option value="fast">Fast</option>
-            <option value="instant">Instant</option>
-          </select>
-        </label>
-        <label><span>Max tokens <b id="maxv"></b></span><input id="max" type="range" min="50" max="1000" step="50"></label>
-        <label><span>Creativity <b id="creativityv"></b></span><input id="creativity" type="range" min="0" max="100" step="5"></label>
-        <label class="check"><input id="showThought" type="checkbox"> Show thought process</label>
-        <p>For Puff models, 1 token = 1 character. More thinking tries more answers and keeps the one it's most sure of.</p>
+    <div id="me">
+      <div class="avatar" id="avatar">?</div>
+      <div class="meText"><b id="meName"></b><span id="meSub"></span></div>
+      <button class="icon" id="meBtn" aria-label="Account menu" aria-expanded="false"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+      <div id="userMenu" hidden>
+        <button id="menuSettings">Settings &amp; security</button>
+        <a href="/privacy">Cookie &amp; privacy policy</a>
+        <a href="/demo">Demo</a>
+        <a href="https://github.com/tappyzs/Atlas" target="_blank" rel="noopener">Atlas on GitHub</a>
+        <button id="signout">Sign out</button>
       </div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="shared-banner" id="sharedBanner" hidden>A shared Atlas conversation · <a href="/">Try Atlas free</a></div>
+    <header>
+      <button class="icon" id="openSide" aria-label="Open sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <div id="chatTitle">New chat</div>
+      <button class="icon" id="togglePanel" aria-label="Context and settings" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg></button>
     </header>
     <div id="log"><div class="col" id="col"></div></div>
     <form id="f"><div class="col">
-      <div class="box"><textarea id="q" rows="1" placeholder="How can I help you today?" aria-label="Message"></textarea><button id="send" aria-label="Send">↑</button></div>
+      <div class="box">
+        <div id="atts" hidden></div>
+        <textarea id="q" rows="1" placeholder="Message Puff…" aria-label="Message"></textarea>
+        <div class="tools">
+          <button type="button" class="icon" id="attach" aria-label="Add images"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8l9-9a3.7 3.7 0 0 1 5.2 5.2l-9 9a1.8 1.8 0 0 1-2.6-2.6L15.5 8"/></svg></button>
+          <input type="file" id="file" accept="image/*" multiple hidden>
+          <button type="button" class="icon" id="mic" aria-label="Speak your message" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+          <select id="model" aria-label="Model"></select>
+          <button id="send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        </div>
+      </div>
       <div class="hint" id="hint"></div>
     </div></form>
   </main>
+
+  <aside id="panel" aria-label="Context and settings" hidden>
+    <div class="top"><b>Context &amp; settings</b><button class="icon" id="closePanel" aria-label="Close panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+
+    <h2>Context window</h2>
+    <div class="stat"><span>Model</span><span id="ctxModel"></span></div>
+    <div class="bar" aria-hidden="true"><i id="ctxBar"></i></div>
+    <div class="small" id="ctxText">Nothing used yet.</div>
+    <div class="stat"><span>Tokens this chat</span><span id="ctxTotal">0</span></div>
+    <div class="stat"><span>Thinking tokens</span><span id="ctxThink">0</span></div>
+    <div class="stat"><span>Messages left today</span><span id="ctxLeft">–</span></div>
+
+    <h2>This chat</h2>
+    <div class="btns">
+      <button class="secondary" type="button" id="shareBtn">🔗 Share link</button>
+      <button class="link" type="button" id="unshareBtn" hidden>Stop sharing this chat</button>
+      <button class="secondary" type="button" id="downloadBtn">⬇ Download (.md)</button>
+      <button class="secondary" type="button" id="exportBtn">⇪ Export (.json)</button>
+    </div>
+
+    <h2>Settings</h2>
+    <label>Think level
+      <select id="think">
+        <option value="off">Off · fastest answers</option>
+        <option value="low">Low</option>
+        <option value="medium">Medium</option>
+        <option value="high">High · best for hard problems</option>
+      </select>
+    </label>
+    <label>Typing speed
+      <select id="speed">
+        <option value="slow">Slow</option>
+        <option value="normal">Normal</option>
+        <option value="fast">Fast</option>
+        <option value="instant">Instant</option>
+      </select>
+    </label>
+    <label><span>Max tokens <b id="maxv"></b></span><input id="max" type="range" min="500" max="16000" step="500"></label>
+    <label><span>Creativity <b id="creativityv"></b></span><input id="creativity" type="range" min="0" max="100" step="5"></label>
+    <label class="check"><input id="showThought" type="checkbox"> Show thinking</label>
+    <label class="check" id="weeklyRow"><input id="weekly" type="checkbox"> Weekly Atlas updates by email</label>
+
+    <h2>Skills</h2>
+    <p class="small">Teach Puff new things: paste a GitHub link to a skill (a SKILL.md or README).</p>
+    <div style="display:flex;gap:6px;margin-bottom:8px"><input class="field" id="skillUrl" placeholder="github.com/user/repo" aria-label="Skill GitHub link"><button class="primary" type="button" id="skillAdd">Add</button></div>
+    <div id="skillList"></div>
+
+    <h2>Security</h2>
+    <div id="mfaBox">
+      <p class="small" id="mfaStatus"></p>
+      <button class="secondary" type="button" id="mfaBtn"></button>
+      <div id="mfaSetup" hidden>
+        <p class="small">Scan this with an authenticator app (Google Authenticator, 1Password, Authy), then type the 6-digit code.</p>
+        <div class="qr"><img id="mfaQr" alt="QR code for your authenticator app"></div>
+        <p class="small">Or type this key: <code class="secret" id="mfaSecret"></code></p>
+        <div style="display:flex;gap:6px"><input class="field" id="mfaCode" inputmode="numeric" maxlength="6" placeholder="123456" aria-label="Authenticator code"><button class="primary" type="button" id="mfaVerify">Turn on</button></div>
+      </div>
+    </div>
+    <button class="secondary" type="button" id="changePw" style="margin-top:8px">Email me a password reset link</button>
+    <p class="small" style="margin-top:16px">Atlas is free · <a href="/privacy">Cookie policy</a> · <a href="https://github.com/tappyzs/Atlas" target="_blank" rel="noopener">Made by tappyzs</a></p>
+  </aside>
 </div>
 
-<script type="module" src="app.js"></script>
+<dialog id="modal">
+  <h3 id="modalTitle"></h3>
+  <p id="modalText"></p>
+  <div class="row"><button class="secondary" type="button" id="modalCancel">Cancel</button><button class="danger" type="button" id="modalOk">OK</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<div id="cookie" role="region" aria-label="Cookie notice" hidden>
+  <span>🍪 Atlas only uses essential cookies to keep you signed in. <a href="/privacy">Learn more</a></span>
+  <button class="primary" id="cookieOk" type="button">Accept</button>
+</div>
+
+<script type="module" src="/app.js"></script>
 </body>
 </html>

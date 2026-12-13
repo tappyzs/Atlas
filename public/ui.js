@@ -52,37 +52,48 @@ export function handleCodeClick(e) {
   btn.textContent = 'Close';
 }
 
-// Shows text one character at a time, like it's being typed.
-const SPEED = {slow: [1, 22], normal: [2, 16], fast: [6, 16]};  // [characters per step, ms per step]
-export async function typewrite(el, text, speed, onStep = () => {}) {
-  const [n, ms] = SPEED[speed] ?? [text.length || 1, 0];
-  for (let i = n; ; i += n) {
-    el.innerHTML = md(text.slice(0, i));
+// Shows a streamed answer a few characters per frame, like typing, even when it arrives in big chunks.
+export function revealer(el, speed, onStep = () => {}) {
+  const step = {slow: 1, normal: 3, fast: 8}[speed] ?? Infinity;
+  let target = '', shown = 0, done = false, raf = 0, resolve;
+  const finished = new Promise(r => { resolve = r; });
+  const tick = () => {
+    shown = Math.min(target.length, shown + step);
+    el.innerHTML = md(target.slice(0, shown));
     onStep();
-    if (i >= text.length) break;
-    await new Promise(r => setTimeout(r, ms));
-  }
+    if (shown < target.length) { raf = requestAnimationFrame(tick); return; }
+    raf = 0;
+    if (done) resolve();
+  };
+  return {
+    set(text) { target = text; if (!raf) raf = requestAnimationFrame(tick); },
+    end() { done = true; if (!raf) raf = requestAnimationFrame(tick); return finished; },
+  };
 }
 
-// ---- the mascot: a little pixel puff ----
-const COLORS = {L: '#b8adff', P: '#8b7bff', D: '#6553e0', W: '#ffffff', E: '#241f45', C: '#ff9ec7', R: '#e63946', T: '#f4f1ff'};
-const BODY = [
-  '...LL....LL...',
-  '..LLLL..LLLL..',
-  '.LLPPPLLPPPPP.',
-  'PPPPPPPPPPPPPP',
-  'PPPWWPPPPWWPPP',
+// Text for reading aloud: no code, no Markdown symbols.
+export const speakable = s => s.replace(/```[\s\S]*?(```|$)/g, ' (code) ').replace(/[*#`>_|]/g, '').replace(/\s+/g, ' ').trim();
+
+// ---- the mascot: Puff, a round little cloud looking right at you ----
+export const COLORS = {L: '#c4bbff', P: '#8b7bff', D: '#6a58e6', W: '#ffffff', E: '#1e1a3c', C: '#ff9ec7', R: '#e63946', T: '#f4f1ff'};
+export const BODY = [
+  '....LLLLLL....',
+  '..LLLLLLLLLL..',
+  '.LLLPPPPPPLLL.',
+  '.LPPPPPPPPPPL.',
   'PPPWEPPPPWEPPP',
+  'PPPEEPPPPEEPPP',
   'PCCPPPPPPPPCCP',
+  'PPPPPEPPEPPPPP',
   'PPPPPPEEPPPPPP',
-  'DPPPPPPPPPPPPD',
-  '.DDPPPPPPPPDD.',
-  '..DD..DD..DD..',
+  '.PPPPPPPPPPPP.',
+  '..DPPPPPPPPD..',
+  '...DD....DD...',
 ];
 const HAT = [  // a Santa hat in December
   '..........TT..',
   '.......RRRTT..',
-  '.....RRRRR....',
+  '.....RRRRRR...',
   '...TTTTTTTTT..',
 ];
 export function mascot({size = 48, bounce = false} = {}) {
