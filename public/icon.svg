@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="top" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9bcff"/><stop offset="1" stop-color="#9483ff"/></linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a69f0"/><stop offset="1" stop-color="#5140d4"/></linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5e4de0"/><stop offset="1" stop-color="#3a2aa8"/></linearGradient>
+  </defs>
+  <path d="M32 4 58 17 32 30 6 17Z" fill="url(#top)"/>
+  <path d="M6 17 32 30V60L6 47Z" fill="url(#left)"/>
+  <path d="M58 17 32 30V60L58 47Z" fill="url(#right)"/>
+  <path d="M32 4 58 17 32 30 6 17ZM32 30V60" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width=".8"/>
+  <g transform="matrix(1 .5 0 1 0 0)">
+    <rect x="9" y="24" width="20" height="10" rx="2" fill="#fff"/>
+    <text x="19" y="31.6" font-family="Segoe UI,Arial,sans-serif" font-size="7" font-weight="700" fill="#4f3fd0" text-anchor="middle">atlas</text>
+  </g>
+</svg>

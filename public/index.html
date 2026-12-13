@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{color-scheme:light dark;--bg:#faf9f5;--side:#f3f1ea;--panel:#fff;--text:#1f1e1d;--muted:#73726c;--line:#e5e3da;--accent:#6d5ce8;--user:#ebe8f7;--code:#f5f4ef}
+@media (prefers-color-scheme:dark){:root{--bg:#262624;--side:#1f1e1d;--panel:#30302e;--text:#eceae4;--muted:#a3a19a;--line:#3e3e3a;--user:#35315a;--code:#1f1e1d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 ui-sans-serif,system-ui,"Segoe UI",sans-serif;display:flex;height:100vh}
+aside{width:260px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px;padding:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;padding:4px 6px}
+.brand img{width:30px}
+#new{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:9px;font:inherit;cursor:pointer}
+.label{font-size:12px;color:var(--muted);padding:8px 8px 0}
+#chats{overflow-y:auto;flex:1}
+#chats button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 10px;border-radius:8px;color:var(--text);font:inherit;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#chats button:hover,#chats button.on{background:var(--line)}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px}
+#menu{display:none;background:none;border:0;color:var(--text);font-size:22px;cursor:pointer}
+select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
+#log{flex:1;overflow-y:auto;padding:0 16px}
+.col{max-width:760px;margin:0 auto}
+.msg{margin:18px 0}
+.user{background:var(--user);padding:10px 16px;border-radius:14px;width:fit-content;max-width:85%;margin-left:auto;white-space:pre-wrap}
+.bot{font-family:Georgia,"Tiempos Text",serif;font-size:17px}
+.bot pre{font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+.bot code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:var(--code);padding:1px 4px;border-radius:4px}
+.bot pre code{background:none;padding:0}
+details{border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:14px;color:var(--muted);background:var(--panel)}
+details pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,Consolas,monospace;max-height:300px;overflow:auto}
+.thinking{color:var(--muted);font-style:italic}
+.empty{text-align:center;margin-top:18vh}
+.empty img{width:72px}
+.empty h1{font-family:Georgia,serif;font-weight:400;font-size:28px;margin:12px 0 4px}
+.empty p{color:var(--muted);margin:0}
+form{padding:12px 16px 20px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 10px 10px 16px;display:flex;gap:8px;align-items:flex-end;box-shadow:0 2px 12px #0000000d}
+textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text);font:inherit;max-height:200px}
+#send{background:var(--accent);color:#fff;border:0;border-radius:10px;width:36px;height:36px;font-size:18px;cursor:pointer}
+#send:disabled{opacity:.4}
+.hint{text-align:center;color:var(--muted);font-size:12px;margin-top:6px}
+@media (max-width:700px){
+  aside{position:fixed;inset:0 auto 0 0;z-index:2;transform:translateX(-100%);transition:transform .2s}
+  aside.open{transform:none}
+  #menu{display:block}
+}
+</style>
+</head>
+<body>
+<aside id="side">
+  <div class="brand"><img src="icon.svg" alt=""> Atlas</div>
+  <button id="new">+ New chat</button>
+  <div class="label">Recents</div>
+  <div id="chats"></div>
+</aside>
+<main>
+  <header>
+    <button id="menu" aria-label="Menu">☰</button>
+    <select id="brain" aria-label="Brain">
+      <option value="tiny">Atlas Tiny · trained from scratch</option>
+      <option value="qwen">Qwen3 · smart, runs on your PC</option>
+    </select>
+  </header>
+  <div id="log"><div class="col" id="col"></div></div>
+  <form id="f"><div class="col">
+    <div class="box"><textarea id="q" rows="1" placeholder="How can I help you today?" aria-label="Message"></textarea><button id="send" aria-label="Send">↑</button></div>
+    <div class="hint" id="hint"></div>
+  </div></form>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const col = $('col'), q = $('q'), send = $('send'), brain = $('brain'), list = $('chats');
+
+// Per-browser storage; the page still works if the browser blocks it.
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+let chats = store.get('atlas.chats', []), cur;
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function md(s) {
+  return esc(s).split(/```(\w*)\n?([\s\S]*?)```/g).map((part, i) =>
+    i % 3 === 2 ? `<pre><code>${part}</code></pre>` : i % 3 === 1 ? '' :
+    part.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+        .replace(/^#+ (.*)$/gm, '<b>$1</b>').replace(/\n/g, '<br>')).join('');
+}
+function add(cls, html) {
+  const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html;
+  col.appendChild(d); d.scrollIntoView({block: 'end'}); return d;
+}
+function show(m) {
+  if (m.role === 'user') return add('user', esc(m.content));
+  if (m.role === 'tool') return add('', `<details><summary>${esc(m.name)}: ${esc(m.detail ?? '')}</summary><pre>${esc(m.content)}</pre></details>`);
+  if (m.reasoning) add('', `<details><summary>Thought process</summary><pre>${esc(m.reasoning.trim())}</pre></details>`);
+  if (m.content) add('bot', md(m.content));
+}
+
+// ---- chat history ----
+function renderList() {
+  list.innerHTML = '';
+  for (const c of chats) {
+    const b = document.createElement('button');
+    b.textContent = c.title; b.className = c === cur ? 'on' : '';
+    b.onclick = () => { cur = c; render(); $('side').classList.remove('open'); };
+    list.appendChild(b);
+  }
+}
+function render() {
+  col.innerHTML = '';
+  if (!cur.messages.length) add('empty', '<img src="icon.svg" alt=""><h1>How can I help you today?</h1><p>Chats are saved in this browser.</p>');
+  cur.messages.forEach(show);
+  renderList();
+}
+function push(m) {
+  cur.messages.push(m); show(m); store.set('atlas.chats', chats);
+}
+$('new').onclick = () => { cur = {id: Date.now(), title: 'New chat', messages: []}; render(); q.focus(); };
+$('menu').onclick = () => $('side').classList.toggle('open');
+
+// ---- brain 1: Atlas Tiny, trained from scratch (see train.py), runs right here in the browser ----
+const f32 = s => new Float32Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
+const tinyP = fetch('tiny.json').then(r => r.json()).then(t => ({...t, C: f32(t.C), W1: f32(t.W1), b1: f32(t.b1), W2: f32(t.W2), b2: f32(t.b2)}));
+function tinyReply(T, text, temp = 0.5) {
+  const V = T.vocab.length;
+  const clean = [...text.toLowerCase()].filter(c => T.vocab.includes(c) && c !== '~' && c !== '\n').join('');
+  let s = '~'.repeat(T.ctx) + 'u: ' + clean + '\na: ', out = '';
+  const h = new Float32Array(T.hid), logits = new Float32Array(V);
+  while (out.length < 200) {
+    const ctx = s.slice(-T.ctx);
+    h.set(T.b1);
+    for (let i = 0; i < T.ctx; i++) {
+      const ci = T.vocab.indexOf(ctx[i]);
+      for (let e = 0; e < T.emb; e++) {
+        const xv = T.C[ci * T.emb + e], row = (i * T.emb + e) * T.hid;
+        for (let j = 0; j < T.hid; j++) h[j] += xv * T.W1[row + j];
+      }
+    }
+    for (let j = 0; j < T.hid; j++) h[j] = Math.tanh(h[j]);
+    let max = -Infinity;
+    for (let k = 0; k < V; k++) {
+      let z = T.b2[k];
+      for (let j = 0; j < T.hid; j++) z += h[j] * T.W2[j * V + k];
+      logits[k] = z; max = Math.max(max, z);
+    }
+    let sum = 0;
+    for (let k = 0; k < V; k++) sum += (logits[k] = Math.exp((logits[k] - max) / temp));
+    let r = Math.random() * sum, k = 0;
+    while ((r -= logits[k]) > 0 && k < V - 1) k++;
+    const c = T.vocab[k];
+    if (c === '\n') break;
+    out += c; s += c;
+  }
+  return out;
+}
+
+// ---- brain 2: Qwen3 through Ollama, with tools. Only when served by app.py on your own PC ----
+async function post(path, body) {
+  const r = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
+}
+async function qwenTurn() {
+  for (let step = 0; step < 15; step++) {
+    const wait = add('thinking', 'Thinking…');
+    let m;
+    try { m = await post('/api/chat', {messages: cur.messages.map(({detail, ...m}) => m)}); }
+    catch (e) { wait.textContent = 'Error: ' + e.message; return; }
+    wait.remove(); push(m);
+    if (!m.tool_calls?.length) return;
+    for (const tc of m.tool_calls) {
+      const name = tc.function.name;
+      let args = tc.function.arguments; if (typeof args === 'string') try { args = JSON.parse(args); } catch { args = {}; }
+      const detail = String((name === 'run_command' ? args.command : args.path) ?? '');
+      const ok = name === 'read_file' || confirm(`Atlas wants to ${name.replace('_', ' ')}:\n\n${detail}\n\nAllow?`);
+      const result = ok ? (await post('/api/tool', {name, args})).result : 'User denied this action.';
+      push({role: 'tool', tool_call_id: tc.id, name, detail, content: result});
+    }
+  }
+}
+
+async function turn(text) {
+  if (!cur.messages.length) { col.innerHTML = ''; cur.title = text.slice(0, 40); chats.unshift(cur); renderList(); }
+  push({role: 'user', content: text});
+  if (brain.value === 'tiny') {
+    try { push({role: 'assistant', content: tinyReply(await tinyP, text)}); }
+    catch (e) { add('thinking', 'Could not load Atlas Tiny: ' + e.message); }
+  } else await qwenTurn();
+}
+
+$('f').onsubmit = async e => {
+  e.preventDefault(); const text = q.value.trim(); if (!text || send.disabled) return;
+  q.value = ''; q.style.height = 'auto'; send.disabled = true;
+  await turn(text); send.disabled = false; q.focus();
+};
+q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit(); } };
+q.oninput = () => { q.style.height = 'auto'; q.style.height = q.scrollHeight + 'px'; };
+
+const hints = {tiny: 'Atlas Tiny: ~148K numbers trained from scratch. Runs in your browser.', qwen: 'Qwen3 runs locally. Commands and file writes ask for your OK first.'};
+brain.onchange = () => { store.set('atlas.brain', brain.value); $('hint').textContent = hints[brain.value]; };
+brain.value = store.get('atlas.brain', 'tiny');
+// The Qwen brain needs app.py (not available on Vercel).
+fetch('/api/ping').then(r => r.ok).catch(() => false).then(ok => {
+  if (!ok) { brain.options[1].disabled = true; brain.options[1].text = 'Qwen3 · run app.py locally to use'; brain.value = 'tiny'; }
+  brain.onchange();
+});
+cur = chats[0] ?? {id: Date.now(), title: 'New chat', messages: []};
+render();
+</script>
+</body>
+</html>

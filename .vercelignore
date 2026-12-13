@@ -1,0 +1,2 @@
+# Vercel only serves the static site in public/; the Python files run locally.
+*.py
