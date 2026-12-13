@@ -62,11 +62,9 @@ footer{text-align:center}
   <button id="start">▶ Tap to start the demo<small>Start your screen recording first. Press F for fullscreen.</small></button>
 </div>
 <script type="module">
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-import { streamChat } from '/api.js';
+import { streamChat, isConnected, connect } from '/api.js';
 import { esc, mascot, revealer, handleCodeClick } from '/ui.js';
 
-const sb = createClient('https://lsxntdpzcksuhiddmiwj.supabase.co', 'sb_publishable_SfhPdn_yELq1vyRUUkm7vA_MgbINg93');
 const $ = id => document.getElementById(id), chat = $('chat');
 const SCRIPT = ['hey!', 'write a tiny python calculator', 'draw a cute cat', 'tell me a joke'];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -75,16 +73,11 @@ $('hero').innerHTML = mascot({size: 120});
 chat.onclick = handleCodeClick;
 document.addEventListener('keydown', e => { if (e.key === 'f') document.documentElement.requestFullscreen?.(); });
 
-async function token() {
-  let {data: {session}} = await sb.auth.getSession();
-  if (!session) { const {data, error} = await sb.auth.signInAnonymously(); if (error) throw error; session = data.session; }
-  return session.access_token;
-}
-// Each answer comes from the real model once, then replays on later loops (keeps the demo free).
+// Each answer comes from the real model once, then replays on later loops.
 const answers = new Map();
 async function answer(question, view) {
   if (!answers.has(question)) {
-    const r = await streamChat({token: await token(), payload: {model: 'puff-5.5', think: 'off', messages: [{role: 'user', content: question}]}, onDelta: t => view.set(t)});
+    const r = await streamChat({model: 'puff-5.5', think: 'off', messages: [{role: 'user', content: question}], onDelta: t => view.set(t)});
     answers.set(question, r.text);
   }
   view.set(answers.get(question));
@@ -116,7 +109,12 @@ async function play() {
     chat.innerHTML = '';
   }
 }
-$('start').onclick = () => { $('start').remove(); play().catch(e => { chat.innerHTML = `<div class="u">${esc(e.message)}</div>`; }); };
+$('start').onclick = async () => {
+  try { if (!await isConnected()) await connect(); }  // Puff's brain needs a free Puter account (one time)
+  catch (e) { return; }
+  $('start').remove();
+  play().catch(e => { chat.innerHTML = `<div class="u">${esc(e?.message ?? String(e))}</div>`; });
+};
 </script>
 </body>
 </html>

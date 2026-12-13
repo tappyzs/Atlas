@@ -1,5 +1,5 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm';
-import { MODELS, streamChat } from '/api.js';
+import { MODELS, streamChat, isConnected, connect, loadPuter } from '/api.js';
 import { esc, md, mascot, revealer, speakable, handleCodeClick } from '/ui.js';
 
 // Read email-link results before Supabase consumes the URL: a failed link carries an error,
@@ -252,6 +252,7 @@ async function enterApp(u) {
   loadSkills();
   refreshMfa();
   updateHint();
+  loadPuter().catch(() => {});  // get the AI ready before the first message
 }
 $('signout').onclick = async () => {
   closeMenu();
@@ -362,7 +363,7 @@ function updateContext() {
   $('ctxText').textContent = used ? `${fmt(used)} of ${fmt(info.context)} tokens used (${(used / info.context * 100).toFixed(2)}%)` : `Holds up to ${fmt(info.context)} tokens.`;
   $('ctxTotal').textContent = fmt(replies.reduce((a, m) => a + m.usage.in + m.usage.out, 0));
   $('ctxThink').textContent = fmt(replies.reduce((a, m) => a + (m.usage.think ?? 0), 0));
-  $('ctxLeft').textContent = left ?? '–';
+  $('ctxLeft').textContent = isGuest() ? (left ?? 5) : 'Unlimited';
 }
 
 // ---- sending ----
@@ -389,14 +390,11 @@ async function turn(text, images) {
   setSending(true);
   let r = {text: '', thinking: '', usage: null};
   try {
-    const {data: {session}} = await sb.auth.getSession();
     r = await streamChat({
-      token: session?.access_token, signal: controller.signal,
-      payload: {
-        model: modelId, think: settings.think, maxTokens: settings.max, temperature: settings.creativity / 100 * 1.2,
-        skills: skills.filter(s => s.enabled).map(({name, content}) => ({name, content})),
-        messages: cur.messages.map(({role, content, images}) => ({role, content, images})),
-      },
+      model: modelId, think: settings.think, maxTokens: settings.max, temperature: settings.creativity / 100 * 1.2,
+      skills: skills.filter(s => s.enabled).map(({name, content}) => ({name, content})),
+      messages: cur.messages.map(({role, content, images}) => ({role, content, images})),
+      signal: controller.signal,
       onDelta(t, th) {
         latest = t; latestThinking = th;
         ensure();
@@ -409,31 +407,43 @@ async function turn(text, images) {
       },
     });
   } catch (e) {
-    if (e.name === 'AbortError') r = {text: latest, thinking: latestThinking, usage: null};  // stopped: keep what arrived
+    if (e?.name === 'AbortError') r = {text: latest, thinking: latestThinking, usage: null};  // stopped: keep what arrived
     else {
       box.remove();
-      if (e.status === 429) return limitReached();
-      add('', `<div class="error">${esc(e.message)}</div>`);
+      const msg = e?.message ?? e?.error?.message ?? String(e);
+      add('', `<div class="error">${esc(/insufficient|funds|credit|balance/i.test(msg) ? 'Your free Puter credit has run out, so Puff can\'t answer right now.' : `Puff couldn't answer: ${msg}`)}</div>`);
       return save(cur);
     }
   } finally { controller = null; setSending(false); }
   if (!body) ensure();
   if (!r.text) view.set('*(No answer.)*');
   await view.end();
-  const secs = (performance.now() - t0) / 1000, u = r.usage;
-  const m = {role: 'assistant', model: modelId, ...(r.model && {engine: r.model}), content: r.text || '(No answer.)', ...(r.thinking && {thinking: r.thinking, thinkSecs}), secs,
-    ...(u && {usage: {in: u.prompt_tokens ?? 0, out: u.completion_tokens ?? 0, think: u.completion_tokens_details?.reasoning_tokens ?? 0}, tps: (u.completion_tokens ?? 0) / secs})};
+  // Token counts: from the AI when it reports them, otherwise estimated (about 4 characters per token).
+  const secs = (performance.now() - t0) / 1000, u = r.usage ?? {}, est = s => Math.ceil(s.length / 4);
+  const usage = {
+    in: u.prompt_tokens ?? u.input_tokens ?? est(cur.messages.map(x => x.content).join('')),
+    out: u.completion_tokens ?? u.output_tokens ?? est(r.text + r.thinking),
+    think: u.completion_tokens_details?.reasoning_tokens ?? u.reasoning_tokens ?? est(r.thinking),
+  };
+  const m = {role: 'assistant', model: modelId, engine: MODELS[modelId].base, content: r.text || '(No answer.)', ...(r.thinking && {thinking: r.thinking, thinkSecs}), secs, usage, tps: usage.out / secs};
   cur.messages.push(m);
   box.insertAdjacentHTML('beforeend', actionsHtml(m, cur.messages.length - 1));
-  if (Number.isFinite(r.left)) left = r.left;
   updateContext(); updateHint();
   await save(cur);
 }
 function limitReached() {
-  if (isGuest()) {
-    const card = add('limit', `${mascot({size: 48})}<div><b>You've used your 5 free guest messages.</b><br>Create a free account to keep chatting. It's free, and your chats are saved.</div><button class="primary" type="button">Create free account</button>`);
-    card.querySelector('button').onclick = $('signout').onclick;
-  } else add('', `<div class="error">You've reached today's 100 messages. Come back tomorrow!</div>`);
+  const card = add('limit', `${mascot({size: 48})}<div><b>You've used your 5 free guest messages.</b><br>Create a free account to keep chatting. It's free, and your chats are saved.</div><button class="primary" type="button">Create free account</button>`);
+  card.querySelector('button').onclick = $('signout').onclick;
+}
+// Puff's brain runs on the person's own free Puter account; connecting opens Puter's sign-in window.
+function askToConnect() {
+  if (col.querySelector('.connect')) return;
+  const card = add('limit connect', `${mascot({size: 48})}<div><b>Connect Puff's free brain</b><br>Puff runs on Qwen through Puter. Connect a free Puter account once and you're set. Atlas never sees your Puter password.</div><button class="primary" type="button">Connect for free</button>`);
+  card.querySelector('button').onclick = () => busy(card.querySelector('button'), async () => {
+    await connect();
+    card.remove();
+    $('f').requestSubmit();
+  }, e => toast(e?.message ?? "Couldn't connect. Try again."));
 }
 
 $('f').onsubmit = async e => {
@@ -441,6 +451,14 @@ $('f').onsubmit = async e => {
   if (controller) return controller.abort();  // the send button is a stop button while Puff answers
   const text = q.value.trim(), images = pending;
   if (!text && !images.length) return;
+  try {
+    if (!await isConnected()) return askToConnect();
+  } catch (err) { return toast(err.message); }
+  if (isGuest()) {
+    const {data, error} = await sb.rpc('use_message');
+    if (!error && data < 0) return limitReached();
+    if (!error) left = data;
+  }
   q.value = ''; q.style.height = 'auto'; pending = []; renderAtts();
   await turn(text, images);
   q.focus();
