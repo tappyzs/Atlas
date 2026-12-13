@@ -59,7 +59,8 @@ export async function POST(request) {
     .map(s => `## ${String(s?.name ?? 'Skill').slice(0, 80)}\n${String(s?.content ?? '').slice(0, 20000)}`).join('\n\n');
   const think = ['off', 'low', 'medium', 'high'].includes(body.think) ? body.think : 'medium';
 
-  const key = request.headers.get('x-vercel-oidc-token') || process.env.AI_GATEWAY_API_KEY;
+  const key = request.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY;
+  if (!key) return json({error: 'The AI service is not connected yet (no AI Gateway credentials on this deployment).'}, 503);
   const answer = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
     method: 'POST',
     headers: {Authorization: `Bearer ${key}`, 'Content-Type': 'application/json'},
@@ -74,8 +75,11 @@ export async function POST(request) {
     }),
   });
   if (!answer.ok) {
-    console.error('AI Gateway error', answer.status, (await answer.text()).slice(0, 500));
-    return json({error: "Puff couldn't answer right now. Try again in a moment."}, 502);
+    const detail = (await answer.text()).slice(0, 500);
+    console.error('AI Gateway error', answer.status, detail);
+    let reason = '';
+    try { reason = JSON.parse(detail).error?.message ?? ''; } catch {}
+    return json({error: `Puff couldn't answer right now (AI service error ${answer.status}${reason ? ': ' + reason.slice(0, 200) : ''}).`}, 502);
   }
   return new Response(answer.body, {headers: {'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'X-Messages-Left': String(left)}});
 }
