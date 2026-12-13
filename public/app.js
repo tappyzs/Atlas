@@ -2,6 +2,12 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 import { loadModel, think } from './puff.js';
 import { esc, md, mascot, typewrite, handleCodeClick } from './ui.js';
 
+// Read the email-link result before Supabase consumes the URL: a failed link carries an error,
+// a password-reset link carries type=recovery.
+const linkParams = new URLSearchParams(location.hash.slice(1));
+let linkError = linkParams.get('error_description'), resetByLink = linkParams.get('type') === 'recovery';
+if (linkError) history.replaceState(null, '', location.pathname);
+
 // The publishable key is meant to be public; row-level security keeps each account's chats private.
 const sb = createClient('https://lsxntdpzcksuhiddmiwj.supabase.co', 'sb_publishable_SfhPdn_yELq1vyRUUkm7vA_MgbINg93');
 
@@ -44,7 +50,7 @@ function handle(form, action) {
   $(form).onsubmit = e => { e.preventDefault(); busy($(form).querySelector('.primary'), () => action(Object.fromEntries(new FormData($(form))))); };
 }
 const check = ({error}) => { if (error) throw error; };
-const codeSentTo = email => `We sent a 6-digit code to ${email}. It can take a minute to arrive.`;
+const codeSentTo = email => `We emailed ${email}. Click the link in it, or type the 6-digit code if the email shows one.`;
 
 // Magic link: one click in the email logs you in, no code or password needed.
 let magicEmail = '';
@@ -92,9 +98,11 @@ handle('reset', async ({code, password, confirm}) => {
   if (password !== confirm) throw new Error("Passwords don't match.");
   recovering = true;  // the code signs you in; don't open the app until the new password is saved
   try {
-    check(await sb.auth.verifyOtp({email: pendingEmail, token: code.trim(), type: 'recovery'}));
+    if (!resetByLink) check(await sb.auth.verifyOtp({email: pendingEmail, token: code.trim(), type: 'recovery'}));
     check(await sb.auth.updateUser({password}));
   } finally { recovering = false; }
+  resetByLink = false;
+  $('reset').code.required = true; $('reset').code.closest('label').hidden = false;
   const {data} = await sb.auth.getSession();
   if (data.session) enterApp(data.session.user);
 });
@@ -103,20 +111,24 @@ $('signout').onclick = () => user?.guest ? toSignup() : sb.auth.signOut();
 
 $('splashMascot').innerHTML = mascot({size: 80, bounce: true});
 $('authMascot').innerHTML = mascot({size: 72});
-// An expired or used magic link comes back with the reason in the URL.
-let linkError = new URLSearchParams(location.hash.slice(1)).get('error_description');
-if (linkError) history.replaceState(null, '', location.pathname);
-
 let user = null;  // a Supabase user, or {guest: true}
 sb.auth.onAuthStateChange((_event, session) => {
   if (recovering) return;
   // Supabase advises not to await its own calls inside this callback, so defer.
   setTimeout(() => {
-    session ? enterApp(session.user) : store.get('atlas.guest', false) ? enterGuest() : leaveApp();
+    if (session && resetByLink) showNewPassword();
+    else session ? enterApp(session.user) : store.get('atlas.guest', false) ? enterGuest() : leaveApp();
     $('splash').classList.add('gone');
     setTimeout(() => { $('splash').hidden = true; }, 300);
   });
 });
+
+// A password-reset email link signed you in: ask for the new password before opening the app.
+function showNewPassword() {
+  $('app').hidden = true; $('auth').hidden = false;
+  $('reset').code.required = false; $('reset').code.closest('label').hidden = true;
+  go('reset', 'Your email link worked. Pick a new password.');
+}
 
 function leaveApp() {
   user = null; chats = []; cur = null;
