@@ -356,7 +356,8 @@ function updateContext() {
   const replies = cur?.messages.filter(m => m.usage) ?? [];
   const last = replies.at(-1)?.usage;
   const used = last ? last.in + last.out : 0;
-  $('ctxModel').textContent = `${info.name} · ${info.base}`;
+  const actual = replies.findLast(m => m.model === $('model').value)?.engine;  // the exact model that answered
+  $('ctxModel').textContent = `${info.name} · ${actual ?? info.base}`;
   $('ctxBar').style.width = Math.min(100, used / info.context * 100) + '%';
   $('ctxText').textContent = used ? `${fmt(used)} of ${fmt(info.context)} tokens used (${(used / info.context * 100).toFixed(2)}%)` : `Holds up to ${fmt(info.context)} tokens.`;
   $('ctxTotal').textContent = fmt(replies.reduce((a, m) => a + m.usage.in + m.usage.out, 0));
@@ -420,7 +421,7 @@ async function turn(text, images) {
   if (!r.text) view.set('*(No answer.)*');
   await view.end();
   const secs = (performance.now() - t0) / 1000, u = r.usage;
-  const m = {role: 'assistant', model: modelId, content: r.text || '(No answer.)', ...(r.thinking && {thinking: r.thinking, thinkSecs}), secs,
+  const m = {role: 'assistant', model: modelId, ...(r.model && {engine: r.model}), content: r.text || '(No answer.)', ...(r.thinking && {thinking: r.thinking, thinkSecs}), secs,
     ...(u && {usage: {in: u.prompt_tokens ?? 0, out: u.completion_tokens ?? 0, think: u.completion_tokens_details?.reasoning_tokens ?? 0}, tps: (u.completion_tokens ?? 0) / secs})};
   cur.messages.push(m);
   box.insertAdjacentHTML('beforeend', actionsHtml(m, cur.messages.length - 1));

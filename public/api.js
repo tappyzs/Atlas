@@ -1,9 +1,10 @@
 // Talks to /api/chat and reads the streamed answer. Used by app.js and demo.html.
 
+// All run free on Groq. The server picks the exact model and reports it back.
 export const MODELS = {
-  'puff-5.5': {name: 'Puff 5.5', base: 'Qwen 3.8 Flash', context: 991000, note: 'Smartest'},
-  'puff-2.3': {name: 'Puff 2.3', base: 'Qwen 4 35B', context: 1000000, note: 'Fast'},
-  'puff-1.0': {name: 'Puff 1.0', base: 'Qwen 3.7 Flash', context: 991000, note: 'Fastest'},
+  'puff-5.5': {name: 'Puff 5.5', base: 'Qwen', context: 131072, note: 'Smartest'},
+  'puff-2.3': {name: 'Puff 2.3', base: 'GPT-OSS 20B', context: 131072, note: 'Fast thinker'},
+  'puff-1.0': {name: 'Puff 1.0', base: 'Llama 3.1 8B', context: 131072, note: 'Fastest'},
 };
 
 // onDelta(text, thinking) is called as the answer streams in.
@@ -19,7 +20,7 @@ export async function streamChat({token, payload, signal, onDelta}) {
     err.status = res.status;
     throw err;
   }
-  const left = Number(res.headers.get('X-Messages-Left'));
+  const left = Number(res.headers.get('X-Messages-Left')), model = res.headers.get('X-Model');
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = '', text = '', thinking = '', usage = null, firstAt = 0;
   for (;;) {
@@ -38,9 +39,9 @@ export async function streamChat({token, payload, signal, onDelta}) {
       const d = chunk.choices?.[0]?.delta;
       if (d?.reasoning) thinking += d.reasoning;
       if (d?.content) { text += d.content; firstAt ||= performance.now(); }
-      if (chunk.usage) usage = chunk.usage;
+      if (chunk.usage || chunk.x_groq?.usage) usage = chunk.usage ?? chunk.x_groq.usage;
       onDelta?.(text, thinking);
     }
   }
-  return {text, thinking, usage, left, firstAt};
+  return {text, thinking, usage, left, model, firstAt};
 }
