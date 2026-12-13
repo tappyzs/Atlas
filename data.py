@@ -317,6 +317,12 @@ IMAGES = [
 ]
 
 
+# Name each drawing in its first line: they all start the same way, and a model that only sees the last
+# 64 characters forgot which picture it was drawing (asked for a cat, drew the heart).
+IMAGES = [(qs, intro, lang, code.replace("<svg ", f'<svg aria-label="{qs[0].split()[-1]}" ', 1), note)
+          for qs, intro, lang, code, note in IMAGES]
+
+
 def code_intents(items):
     return [(qs, [f"{intro}\n```{lang}\n{code}\n```\n{note}"]) for qs, intro, lang, code, note in items]
 

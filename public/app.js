@@ -18,7 +18,8 @@ const screens = {
   signin: ['Welcome to Atlas', 'Sign in, or try it free without an account.'],
   signup: ['Create your free account', 'Unlimited chats, saved to your account. We email you a code.'],
   verify: ['Check your email', ''],
-  forgot: ['Reset your password', "We'll email you a code."],
+  forgot: ['Forgot your password?', 'Reset it with a code, or skip that and log in with a magic link.'],
+  magic: ['Check your email', ''],
   reset: ['Choose a new password', ''],
 };
 let pendingEmail = '', recovering = false;
@@ -33,17 +34,36 @@ function go(name, sub) {
 function say(text, isErr = false) { $('msg').textContent = text; $('msg').className = isErr ? 'err' : ''; }
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 
-// Runs a form action with the button disabled; shows Supabase's error message if it fails.
+// Runs an action with a spinner on its button; shows Supabase's error message if it fails.
+const friendly = err => /signups not allowed/i.test(err.message) ? 'No account with that email yet. Create a free account first.' : err.message;
+async function busy(btn, action) {
+  btn.disabled = true; btn.classList.add('busy'); say('');
+  try { await action(); } catch (err) { say(friendly(err), true); } finally { btn.disabled = false; btn.classList.remove('busy'); }
+}
 function handle(form, action) {
-  $(form).onsubmit = async e => {
-    e.preventDefault();
-    const btn = $(form).querySelector('.primary'), data = Object.fromEntries(new FormData($(form)));
-    btn.disabled = true; say('');
-    try { await action(data); } catch (err) { say(err.message, true); } finally { btn.disabled = false; }
-  };
+  $(form).onsubmit = e => { e.preventDefault(); busy($(form).querySelector('.primary'), () => action(Object.fromEntries(new FormData($(form))))); };
 }
 const check = ({error}) => { if (error) throw error; };
-const codeSentTo = email => `We sent a code to ${email}. It can take a minute to arrive.`;
+const codeSentTo = email => `We sent a 6-digit code to ${email}. It can take a minute to arrive.`;
+
+// Magic link: one click in the email logs you in, no code or password needed.
+let magicEmail = '';
+async function sendMagic(email) {
+  check(await sb.auth.signInWithOtp({email, options: {shouldCreateUser: false, emailRedirectTo: location.origin + location.pathname}}));
+  magicEmail = email;
+  go('magic', `We sent a login link to ${email}. Click it and you're in. You can close this tab.`);
+}
+document.querySelectorAll('[data-magic]').forEach(b => b.onclick = () => busy(b, async () => {
+  const email = b.form.querySelector('[name=email]')?.value.trim() || pendingEmail;
+  if (!email) throw new Error('Type your email first.');
+  await sendMagic(email);
+}));
+$('magicResend').onclick = () => busy($('magicResend'), () => sendMagic(magicEmail));
+// Submit the code by itself once all 6 digits are in.
+$('verify').code.oninput = e => {
+  e.target.value = e.target.value.replace(/\D/g, '');
+  if (e.target.value.length === 6) $('verify').requestSubmit();
+};
 
 handle('signin', async ({email, password}) => {
   const {error} = await sb.auth.signInWithPassword({email, password});
@@ -60,10 +80,10 @@ handle('signup', async ({email, password, confirm}) => {
   if (!data.session) { pendingEmail = email; go('verify', codeSentTo(email)); }
 });
 handle('verify', async ({code}) => check(await sb.auth.verifyOtp({email: pendingEmail, token: code.trim(), type: 'email'})));
-$('resend').onclick = async () => {
-  const {error} = await sb.auth.resend({type: 'signup', email: pendingEmail});
-  say(error ? error.message : 'New code sent.', !!error);
-};
+$('resend').onclick = () => busy($('resend'), async () => {
+  check(await sb.auth.resend({type: 'signup', email: pendingEmail}));
+  say('New code sent.');
+});
 handle('forgot', async ({email}) => {
   check(await sb.auth.resetPasswordForEmail(email));
   pendingEmail = email; go('reset', codeSentTo(email));
@@ -81,16 +101,27 @@ handle('reset', async ({code, password, confirm}) => {
 $('guest').onclick = () => { store.set('atlas.guest', true); enterGuest(); };
 $('signout').onclick = () => user?.guest ? toSignup() : sb.auth.signOut();
 
+$('splashMascot').innerHTML = mascot({size: 80, bounce: true});
+$('authMascot').innerHTML = mascot({size: 72});
+// An expired or used magic link comes back with the reason in the URL.
+let linkError = new URLSearchParams(location.hash.slice(1)).get('error_description');
+if (linkError) history.replaceState(null, '', location.pathname);
+
 let user = null;  // a Supabase user, or {guest: true}
 sb.auth.onAuthStateChange((_event, session) => {
   if (recovering) return;
   // Supabase advises not to await its own calls inside this callback, so defer.
-  setTimeout(() => session ? enterApp(session.user) : store.get('atlas.guest', false) ? enterGuest() : leaveApp());
+  setTimeout(() => {
+    session ? enterApp(session.user) : store.get('atlas.guest', false) ? enterGuest() : leaveApp();
+    $('splash').classList.add('gone');
+    setTimeout(() => { $('splash').hidden = true; }, 300);
+  });
 });
 
 function leaveApp() {
   user = null; chats = []; cur = null;
   $('app').hidden = true; $('auth').hidden = false; go('signin');
+  if (linkError) { say(`That login link didn't work (${linkError}). Send a new one.`, true); linkError = null; }
 }
 function toSignup() { store.set('atlas.guest', false); leaveApp(); go('signup'); }
 function showApp(label) {

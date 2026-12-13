@@ -14,8 +14,9 @@ PAD, END = "~", "\x03"  # padding before a conversation; marks the end of an ans
 # Bigger = sees more characters, has more layers, and learns more topics.
 MODELS = {
     "puff-1.0": dict(name="Puff 1.0", ctx=32, emb=16, hidden=[128], tier=1, dialogues=6000, steps=15000),
-    "puff-2.3": dict(name="Puff 2.3", ctx=64, emb=16, hidden=[320], tier=2, dialogues=16000, steps=30000),
-    "puff-5.5": dict(name="Puff 5.5", ctx=128, emb=16, hidden=[768, 384], tier=3, dialogues=30000, steps=36000),
+    # More dialogues cost no extra time (steps do) and give every phrasing enough examples.
+    "puff-2.3": dict(name="Puff 2.3", ctx=64, emb=16, hidden=[320], tier=2, dialogues=50000, steps=30000),
+    "puff-5.5": dict(name="Puff 5.5", ctx=128, emb=16, hidden=[768, 384], tier=3, dialogues=80000, steps=36000),
 }
 
 

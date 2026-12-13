@@ -16,16 +16,39 @@ button{font:inherit;cursor:pointer}
 .link{background:none;border:0;color:var(--accent);padding:0;font-size:14px}
 
 /* ---- auth ---- */
-#auth{min-height:100vh;display:grid;place-items:center;padding:16px}
-.card{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 4px 24px #0000000f}
-.card .logo{display:block;width:56px;margin:0 auto 8px}
+#auth{min-height:100vh;display:grid;place-items:center;padding:16px;position:relative;overflow:hidden}
+#auth::before,#auth::after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;filter:blur(80px);opacity:.35;z-index:0;animation:drift 14s ease-in-out infinite alternate}
+#auth::before{background:#8b7bff;top:-120px;left:-100px}
+#auth::after{background:#ff9ec7;bottom:-140px;right:-120px;animation-delay:-7s}
+@keyframes drift{to{transform:translate(60px,40px) scale(1.15)}}
+.card{position:relative;z-index:1;width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 10px 40px #0000001f;animation:pop .5s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes pop{from{opacity:0;transform:translateY(16px) scale(.97)}}
+.card form:not([hidden]){animation:rise .35s ease}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
+.card .logo{display:flex;justify-content:center;margin:0 auto 8px}
+.card .logo .mascot{animation:float 3s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-5px)}}
+.card .otp{font-size:26px;letter-spacing:10px;text-align:center;font-family:ui-monospace,Consolas,monospace}
+.card .sent{font-size:44px;text-align:center;width:84px;height:84px;line-height:84px;margin:0 auto 4px;border-radius:50%;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.08)}}
+.card button{transition:transform .1s,filter .15s}
+.card button:hover:not(:disabled){filter:brightness(1.08)}
+.card button:active:not(:disabled){transform:scale(.98)}
+.busy{position:relative;color:transparent!important;pointer-events:none}
+.busy::after{content:"";position:absolute;inset:0;margin:auto;width:18px;height:18px;border-radius:50%;border:2.5px solid #ffffff55;border-top-color:#fff;animation:spin .7s linear infinite}
+.secondary.busy::after{border-color:var(--line);border-top-color:var(--accent)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.gh{display:inline-flex;align-items:center;gap:4px}
+#splash{position:fixed;inset:0;z-index:20;display:grid;place-content:center;justify-items:center;gap:8px;background:var(--bg);color:var(--muted);transition:opacity .3s}
+#splash p{margin:0;font-size:14px}
+#splash.gone{opacity:0}
+@media (prefers-reduced-motion:reduce){#auth::before,#auth::after,.card,.card form,.card .logo .mascot,.card .sent{animation:none!important}}
 .card h1{font-family:Georgia,serif;font-weight:400;font-size:26px;text-align:center;margin:0 0 4px}
 .card p{color:var(--muted);text-align:center;margin:0 0 18px;font-size:14px}
 .card form{display:flex;flex-direction:column;gap:12px}
 .card label{display:flex;flex-direction:column;gap:4px;font-size:14px}
 .card input{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
 .card input:focus{outline:2px solid var(--accent);outline-offset:-1px}
-.card .code{font-size:24px;letter-spacing:8px;text-align:center}
 .card .row{display:flex;justify-content:space-between;gap:8px}
 #msg{min-height:20px;font-size:14px;text-align:center;margin-top:12px}
 #msg.err{color:var(--err)}
@@ -115,9 +138,11 @@ textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text)
 </head>
 <body>
 
+<div id="splash" role="status" aria-label="Loading Atlas"><div id="splashMascot"></div><p>Loading Atlas…</p></div>
+
 <div id="auth" hidden>
   <div class="card">
-    <img class="logo" src="icon.svg" alt="">
+    <div class="logo" id="authMascot"></div>
     <h1 id="authTitle">Welcome to Atlas</h1>
     <p id="authSub">Sign in to start chatting.</p>
 
@@ -125,6 +150,7 @@ textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text)
       <label>Email <input name="email" type="email" autocomplete="email" required></label>
       <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
       <button class="primary">Sign in</button>
+      <button type="button" class="secondary" data-magic>✉ Email me a magic link instead</button>
       <div class="row"><button type="button" class="link" data-go="signup">Create a free account</button><button type="button" class="link" data-go="forgot">Forgot password?</button></div>
       <div class="or"><span>or</span></div>
       <button type="button" class="secondary" id="guest">Try it free, no account needed</button>
@@ -139,19 +165,27 @@ textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text)
     </form>
 
     <form id="verify" hidden>
-      <label>Verification code <input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
+      <label>6-digit code from your email <input class="otp" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
       <button class="primary">Verify email</button>
+      <button type="button" class="secondary" data-magic>✉ Send me a magic link instead</button>
       <div class="row"><button type="button" class="link" id="resend">Resend code</button><button type="button" class="link" data-go="signin">Back</button></div>
     </form>
 
     <form id="forgot" hidden>
       <label>Email <input name="email" type="email" autocomplete="email" required></label>
-      <button class="primary">Send reset code</button>
+      <button class="primary">Send a code to reset my password</button>
+      <button type="button" class="secondary" data-magic>✉ Just log me in with a magic link</button>
       <div class="row"><button type="button" class="link" data-go="signin">Back</button></div>
     </form>
 
+    <form id="magic" hidden>
+      <div class="sent" aria-hidden="true">✉</div>
+      <button type="button" class="secondary" id="magicResend">Send the link again</button>
+      <div class="row"><button type="button" class="link" data-go="signin">Back to sign in</button></div>
+    </form>
+
     <form id="reset" hidden>
-      <label>Code from your email <input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
+      <label>Code from your email <input class="otp" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
       <label>New password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
       <label>Confirm new password <input name="confirm" type="password" autocomplete="new-password" minlength="8" required></label>
       <button class="primary">Set new password</button>
@@ -159,7 +193,7 @@ textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text)
     </form>
 
     <div id="msg" role="status"></div>
-    <div class="foot">Atlas is free. <a href="privacy.html">Cookie &amp; privacy policy</a></div>
+    <div class="foot">Atlas is free · <a href="privacy.html">Cookie policy</a> · <a class="gh" href="https://github.com/tappyzs/Atlas" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg> Made by tappyzs</a></div>
   </div>
 </div>
 
@@ -176,7 +210,7 @@ textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text)
     <div class="label">Recents</div>
     <div id="chats"></div>
     <div class="me"><span id="email"></span><button class="link" id="signout">Sign out</button></div>
-    <div class="links"><a href="privacy.html">Cookie policy</a> · <a href="demo.html">Demo</a></div>
+    <div class="links"><a href="privacy.html">Cookie policy</a> · <a href="demo.html">Demo</a> · <a href="https://github.com/tappyzs/Atlas" target="_blank" rel="noopener">GitHub</a></div>
   </aside>
   <main>
     <header>
