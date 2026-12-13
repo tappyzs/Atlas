@@ -1,30 +1,39 @@
 # Atlas
 
-A chat AI with two brains:
+A chat app running the **Puff** models: small neural networks **trained from scratch** with numpy only. No AI libraries: the network, backpropagation and the Adam optimizer are all written by hand in [train.py](train.py). The models run in your browser.
 
-- **Atlas Tiny**: a ~148K-parameter neural network **trained from scratch** in [train.py](train.py) using only numpy. The forward pass, backpropagation and the Adam optimizer are all written by hand. It runs in the browser, so it works anywhere, including Vercel.
-- **Qwen3**: a smart open model running on your own PC through [Ollama](https://ollama.com), with tools to run commands and read and write files (it asks before running commands or writing files). It's only available when you run Atlas locally.
+| Model | Sees | Layers | Knows |
+|---|---|---|---|
+| Puff 1.0 | last 32 characters | 1 hidden | small talk, jokes |
+| Puff 2.3 | last 64 characters | 1 hidden | + tech facts, 5 code snippets |
+| Puff 5.5 | last 96 characters | 2 hidden | + 18 code snippets (Python, JavaScript, HTML, CSS) |
 
-Chats are saved in your browser.
+Accounts use [Supabase](https://supabase.com): email + password, a 6-digit email verification code, and password reset by code. Chats are saved per account in the `chats` table, protected by row-level security.
 
 ## Run locally
 
 ```
-ollama pull qwen3:4b
-python app.py
+python -m http.server 8765 -d public
 ```
 
 Then open http://127.0.0.1:8765.
 
-## Retrain Atlas Tiny
+## Retrain the models
 
-Edit `INTENTS` in `train.py` to change what it says, then:
+Edit [data.py](data.py) to teach them new things, then:
 
 ```
-python train.py --check   # verify the hand-written gradients
-python train.py           # train (about a minute) and write public/tiny.json
+python train.py --check     # verify the hand-written gradients
+python train.py             # train all models into public/models/ (about 15 minutes)
+python train.py puff-2.3    # or just one
+python try_model.py puff-5.5 "write fizzbuzz" "hey"   # chat with a model in the terminal
 ```
+
+## Supabase setup (one time)
+
+1. **Email codes:** in the Supabase dashboard, go to Authentication → Emails. In the **Confirm signup** and **Reset password** templates, add `{{ .Token }}`, for example `<p>Your code: <b>{{ .Token }}</b></p>`. Without this, the emails contain a link instead of a code.
+2. **Real emails:** Supabase's built-in email only delivers to your own team's addresses and is heavily rate limited. To let anyone sign up, add a custom SMTP provider (for example Resend, which has a free tier) under Authentication → Emails → SMTP Settings.
 
 ## Deploy to Vercel
 
-Import the GitHub repo in Vercel. No build step is needed: it serves the `public/` folder. On Vercel only Atlas Tiny is available.
+Import the GitHub repo in Vercel. No build step is needed: it serves the `public/` folder.

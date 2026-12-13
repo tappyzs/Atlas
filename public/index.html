@@ -5,41 +5,81 @@
 <title>Atlas</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
-:root{color-scheme:light dark;--bg:#faf9f5;--side:#f3f1ea;--panel:#fff;--text:#1f1e1d;--muted:#73726c;--line:#e5e3da;--accent:#6d5ce8;--user:#ebe8f7;--code:#f5f4ef}
-@media (prefers-color-scheme:dark){:root{--bg:#262624;--side:#1f1e1d;--panel:#30302e;--text:#eceae4;--muted:#a3a19a;--line:#3e3e3a;--user:#35315a;--code:#1f1e1d}}
+:root{color-scheme:light dark;--bg:#faf9f5;--side:#f3f1ea;--panel:#fff;--text:#1f1e1d;--muted:#73726c;--line:#e5e3da;--accent:#6d5ce8;--user:#ebe8f7;--code:#f5f4ef;--err:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#262624;--side:#1f1e1d;--panel:#30302e;--text:#eceae4;--muted:#a3a19a;--line:#3e3e3a;--user:#35315a;--code:#1f1e1d;--err:#ff7b6b}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 ui-sans-serif,system-ui,"Segoe UI",sans-serif;display:flex;height:100vh}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 ui-sans-serif,system-ui,"Segoe UI",sans-serif;height:100vh}
+button{font:inherit;cursor:pointer}
+.primary{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px}
+.primary:disabled{opacity:.5}
+.link{background:none;border:0;color:var(--accent);padding:0;font-size:14px}
+
+/* ---- auth ---- */
+#auth{min-height:100vh;display:grid;place-items:center;padding:16px}
+.card{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:28px;box-shadow:0 4px 24px #0000000f}
+.card .logo{display:block;width:56px;margin:0 auto 8px}
+.card h1{font-family:Georgia,serif;font-weight:400;font-size:26px;text-align:center;margin:0 0 4px}
+.card p{color:var(--muted);text-align:center;margin:0 0 18px;font-size:14px}
+.card form{display:flex;flex-direction:column;gap:12px}
+.card label{display:flex;flex-direction:column;gap:4px;font-size:14px}
+.card input{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit}
+.card input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.card .code{font-size:24px;letter-spacing:8px;text-align:center}
+.card .row{display:flex;justify-content:space-between;gap:8px}
+#msg{min-height:20px;font-size:14px;text-align:center;margin-top:12px}
+#msg.err{color:var(--err)}
+
+/* ---- chat ---- */
+#app{display:flex;height:100vh}
 aside{width:260px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px;padding:12px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px;padding:4px 6px}
 .brand img{width:30px}
-#new{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:9px;font:inherit;cursor:pointer}
 .label{font-size:12px;color:var(--muted);padding:8px 8px 0}
 #chats{overflow-y:auto;flex:1}
-#chats button{display:block;width:100%;text-align:left;background:none;border:0;padding:7px 10px;border-radius:8px;color:var(--text);font:inherit;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
-#chats button:hover,#chats button.on{background:var(--line)}
+.chat{display:flex;align-items:center;border-radius:8px}
+.chat:hover,.chat.on{background:var(--line)}
+.chat button{background:none;border:0;color:var(--text)}
+.chat .open{flex:1;min-width:0;text-align:left;padding:7px 10px;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat .del{opacity:0;color:var(--muted);padding:0 10px;font-size:16px}
+.chat:hover .del,.chat .del:focus{opacity:1}
+.me{border-top:1px solid var(--line);padding:10px 6px 0;font-size:13px;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.me span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 main{flex:1;min-width:0;display:flex;flex-direction:column}
-header{display:flex;align-items:center;gap:10px;padding:10px 16px}
-#menu{display:none;background:none;border:0;color:var(--text);font-size:22px;cursor:pointer}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;position:relative}
+#gear{margin-left:auto;background:none;border:1px solid var(--line);border-radius:8px;color:var(--text);width:34px;height:34px;font-size:17px}
+#gear[aria-expanded="true"]{background:var(--line)}
+#settings{position:absolute;right:16px;top:52px;z-index:3;width:min(300px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;box-shadow:0 8px 28px #00000026;display:flex;flex-direction:column;gap:12px;font-size:14px}
+#settings label{display:flex;flex-direction:column;gap:4px}
+#settings label span{display:flex;justify-content:space-between}
+#settings .check{flex-direction:row;align-items:center;gap:8px}
+#settings input[type=range]{accent-color:var(--accent)}
+#settings p{margin:0;color:var(--muted);font-size:12px}
+.thought{margin:2px 0 8px;font-size:13px;color:var(--muted)}
+.thought summary{cursor:pointer;width:fit-content}
+.thought div{white-space:pre-wrap;font:12px/1.5 ui-monospace,Consolas,monospace;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:10px;margin-top:6px}
+.hide-thoughts .thought{display:none}
+#menu{display:none;background:none;border:0;color:var(--text);font-size:22px}
 select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px}
 #log{flex:1;overflow-y:auto;padding:0 16px}
 .col{max-width:760px;margin:0 auto}
 .msg{margin:18px 0}
 .user{background:var(--user);padding:10px 16px;border-radius:14px;width:fit-content;max-width:85%;margin-left:auto;white-space:pre-wrap}
+.who{font-size:12px;color:var(--muted);margin-bottom:2px}
 .bot{font-family:Georgia,"Tiempos Text",serif;font-size:17px}
-.bot pre{font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
+.bot pre{position:relative;font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--code);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto}
 .bot code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:var(--code);padding:1px 4px;border-radius:4px}
-.bot pre code{background:none;padding:0}
-details{border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-size:14px;color:var(--muted);background:var(--panel)}
-details pre{white-space:pre-wrap;font:12px/1.4 ui-monospace,Consolas,monospace;max-height:300px;overflow:auto}
-.thinking{color:var(--muted);font-style:italic}
+.bot pre code{background:none;padding:0;font-size:inherit}
+.copy{position:absolute;top:6px;right:6px;background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:6px;font:12px ui-sans-serif,system-ui,sans-serif;padding:2px 8px}
+.note{color:var(--muted);font-style:italic;font-size:14px}
 .empty{text-align:center;margin-top:18vh}
 .empty img{width:72px}
 .empty h1{font-family:Georgia,serif;font-weight:400;font-size:28px;margin:12px 0 4px}
 .empty p{color:var(--muted);margin:0}
-form{padding:12px 16px 20px}
+#f{padding:12px 16px 20px}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:10px 10px 10px 16px;display:flex;gap:8px;align-items:flex-end;box-shadow:0 2px 12px #0000000d}
 textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text);font:inherit;max-height:200px}
-#send{background:var(--accent);color:#fff;border:0;border-radius:10px;width:36px;height:36px;font-size:18px;cursor:pointer}
+#send{background:var(--accent);color:#fff;border:0;border-radius:10px;width:36px;height:36px;font-size:18px}
 #send:disabled{opacity:.4}
 .hint{text-align:center;color:var(--muted);font-size:12px;margin-top:6px}
 @media (max-width:700px){
@@ -50,164 +90,92 @@ textarea{flex:1;border:0;outline:0;resize:none;background:none;color:var(--text)
 </style>
 </head>
 <body>
-<aside id="side">
-  <div class="brand"><img src="icon.svg" alt=""> Atlas</div>
-  <button id="new">+ New chat</button>
-  <div class="label">Recents</div>
-  <div id="chats"></div>
-</aside>
-<main>
-  <header>
-    <button id="menu" aria-label="Menu">☰</button>
-    <select id="brain" aria-label="Brain">
-      <option value="tiny">Atlas Tiny · trained from scratch</option>
-      <option value="qwen">Qwen3 · smart, runs on your PC</option>
-    </select>
-  </header>
-  <div id="log"><div class="col" id="col"></div></div>
-  <form id="f"><div class="col">
-    <div class="box"><textarea id="q" rows="1" placeholder="How can I help you today?" aria-label="Message"></textarea><button id="send" aria-label="Send">↑</button></div>
-    <div class="hint" id="hint"></div>
-  </div></form>
-</main>
-<script>
-const $ = id => document.getElementById(id);
-const col = $('col'), q = $('q'), send = $('send'), brain = $('brain'), list = $('chats');
 
-// Per-browser storage; the page still works if the browser blocks it.
-const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
-};
-let chats = store.get('atlas.chats', []), cur;
+<div id="auth" hidden>
+  <div class="card">
+    <img class="logo" src="icon.svg" alt="">
+    <h1 id="authTitle">Welcome to Atlas</h1>
+    <p id="authSub">Sign in to start chatting.</p>
 
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function md(s) {
-  return esc(s).split(/```(\w*)\n?([\s\S]*?)```/g).map((part, i) =>
-    i % 3 === 2 ? `<pre><code>${part}</code></pre>` : i % 3 === 1 ? '' :
-    part.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
-        .replace(/^#+ (.*)$/gm, '<b>$1</b>').replace(/\n/g, '<br>')).join('');
-}
-function add(cls, html) {
-  const d = document.createElement('div'); d.className = 'msg ' + cls; d.innerHTML = html;
-  col.appendChild(d); d.scrollIntoView({block: 'end'}); return d;
-}
-function show(m) {
-  if (m.role === 'user') return add('user', esc(m.content));
-  if (m.role === 'tool') return add('', `<details><summary>${esc(m.name)}: ${esc(m.detail ?? '')}</summary><pre>${esc(m.content)}</pre></details>`);
-  if (m.reasoning) add('', `<details><summary>Thought process</summary><pre>${esc(m.reasoning.trim())}</pre></details>`);
-  if (m.content) add('bot', md(m.content));
-}
+    <form id="signin">
+      <label>Email <input name="email" type="email" autocomplete="email" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary">Sign in</button>
+      <div class="row"><button type="button" class="link" data-go="signup">Create an account</button><button type="button" class="link" data-go="forgot">Forgot password?</button></div>
+    </form>
 
-// ---- chat history ----
-function renderList() {
-  list.innerHTML = '';
-  for (const c of chats) {
-    const b = document.createElement('button');
-    b.textContent = c.title; b.className = c === cur ? 'on' : '';
-    b.onclick = () => { cur = c; render(); $('side').classList.remove('open'); };
-    list.appendChild(b);
-  }
-}
-function render() {
-  col.innerHTML = '';
-  if (!cur.messages.length) add('empty', '<img src="icon.svg" alt=""><h1>How can I help you today?</h1><p>Chats are saved in this browser.</p>');
-  cur.messages.forEach(show);
-  renderList();
-}
-function push(m) {
-  cur.messages.push(m); show(m); store.set('atlas.chats', chats);
-}
-$('new').onclick = () => { cur = {id: Date.now(), title: 'New chat', messages: []}; render(); q.focus(); };
-$('menu').onclick = () => $('side').classList.toggle('open');
+    <form id="signup" hidden>
+      <label>Email <input name="email" type="email" autocomplete="email" required></label>
+      <label>Password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Confirm password <input name="confirm" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="primary">Create account</button>
+      <div class="row"><button type="button" class="link" data-go="signin">I already have an account</button></div>
+    </form>
 
-// ---- brain 1: Atlas Tiny, trained from scratch (see train.py), runs right here in the browser ----
-const f32 = s => new Float32Array(Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer);
-const tinyP = fetch('tiny.json').then(r => r.json()).then(t => ({...t, C: f32(t.C), W1: f32(t.W1), b1: f32(t.b1), W2: f32(t.W2), b2: f32(t.b2)}));
-function tinyReply(T, text, temp = 0.5) {
-  const V = T.vocab.length;
-  const clean = [...text.toLowerCase()].filter(c => T.vocab.includes(c) && c !== '~' && c !== '\n').join('');
-  let s = '~'.repeat(T.ctx) + 'u: ' + clean + '\na: ', out = '';
-  const h = new Float32Array(T.hid), logits = new Float32Array(V);
-  while (out.length < 200) {
-    const ctx = s.slice(-T.ctx);
-    h.set(T.b1);
-    for (let i = 0; i < T.ctx; i++) {
-      const ci = T.vocab.indexOf(ctx[i]);
-      for (let e = 0; e < T.emb; e++) {
-        const xv = T.C[ci * T.emb + e], row = (i * T.emb + e) * T.hid;
-        for (let j = 0; j < T.hid; j++) h[j] += xv * T.W1[row + j];
-      }
-    }
-    for (let j = 0; j < T.hid; j++) h[j] = Math.tanh(h[j]);
-    let max = -Infinity;
-    for (let k = 0; k < V; k++) {
-      let z = T.b2[k];
-      for (let j = 0; j < T.hid; j++) z += h[j] * T.W2[j * V + k];
-      logits[k] = z; max = Math.max(max, z);
-    }
-    let sum = 0;
-    for (let k = 0; k < V; k++) sum += (logits[k] = Math.exp((logits[k] - max) / temp));
-    let r = Math.random() * sum, k = 0;
-    while ((r -= logits[k]) > 0 && k < V - 1) k++;
-    const c = T.vocab[k];
-    if (c === '\n') break;
-    out += c; s += c;
-  }
-  return out;
-}
+    <form id="verify" hidden>
+      <label>Verification code <input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
+      <button class="primary">Verify email</button>
+      <div class="row"><button type="button" class="link" id="resend">Resend code</button><button type="button" class="link" data-go="signin">Back</button></div>
+    </form>
 
-// ---- brain 2: Qwen3 through Ollama, with tools. Only when served by app.py on your own PC ----
-async function post(path, body) {
-  const r = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j;
-}
-async function qwenTurn() {
-  for (let step = 0; step < 15; step++) {
-    const wait = add('thinking', 'Thinking…');
-    let m;
-    try { m = await post('/api/chat', {messages: cur.messages.map(({detail, ...m}) => m)}); }
-    catch (e) { wait.textContent = 'Error: ' + e.message; return; }
-    wait.remove(); push(m);
-    if (!m.tool_calls?.length) return;
-    for (const tc of m.tool_calls) {
-      const name = tc.function.name;
-      let args = tc.function.arguments; if (typeof args === 'string') try { args = JSON.parse(args); } catch { args = {}; }
-      const detail = String((name === 'run_command' ? args.command : args.path) ?? '');
-      const ok = name === 'read_file' || confirm(`Atlas wants to ${name.replace('_', ' ')}:\n\n${detail}\n\nAllow?`);
-      const result = ok ? (await post('/api/tool', {name, args})).result : 'User denied this action.';
-      push({role: 'tool', tool_call_id: tc.id, name, detail, content: result});
-    }
-  }
-}
+    <form id="forgot" hidden>
+      <label>Email <input name="email" type="email" autocomplete="email" required></label>
+      <button class="primary">Send reset code</button>
+      <div class="row"><button type="button" class="link" data-go="signin">Back</button></div>
+    </form>
 
-async function turn(text) {
-  if (!cur.messages.length) { col.innerHTML = ''; cur.title = text.slice(0, 40); chats.unshift(cur); renderList(); }
-  push({role: 'user', content: text});
-  if (brain.value === 'tiny') {
-    try { push({role: 'assistant', content: tinyReply(await tinyP, text)}); }
-    catch (e) { add('thinking', 'Could not load Atlas Tiny: ' + e.message); }
-  } else await qwenTurn();
-}
+    <form id="reset" hidden>
+      <label>Code from your email <input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required></label>
+      <label>New password <input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Confirm new password <input name="confirm" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="primary">Set new password</button>
+      <div class="row"><button type="button" class="link" data-go="signin">Back</button></div>
+    </form>
 
-$('f').onsubmit = async e => {
-  e.preventDefault(); const text = q.value.trim(); if (!text || send.disabled) return;
-  q.value = ''; q.style.height = 'auto'; send.disabled = true;
-  await turn(text); send.disabled = false; q.focus();
-};
-q.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('f').requestSubmit(); } };
-q.oninput = () => { q.style.height = 'auto'; q.style.height = q.scrollHeight + 'px'; };
+    <div id="msg" role="status"></div>
+  </div>
+</div>
 
-const hints = {tiny: 'Atlas Tiny: ~148K numbers trained from scratch. Runs in your browser.', qwen: 'Qwen3 runs locally. Commands and file writes ask for your OK first.'};
-brain.onchange = () => { store.set('atlas.brain', brain.value); $('hint').textContent = hints[brain.value]; };
-brain.value = store.get('atlas.brain', 'tiny');
-// The Qwen brain needs app.py (not available on Vercel).
-fetch('/api/ping').then(r => r.ok).catch(() => false).then(ok => {
-  if (!ok) { brain.options[1].disabled = true; brain.options[1].text = 'Qwen3 · run app.py locally to use'; brain.value = 'tiny'; }
-  brain.onchange();
-});
-cur = chats[0] ?? {id: Date.now(), title: 'New chat', messages: []};
-render();
-</script>
+<div id="app" hidden>
+  <aside id="side">
+    <div class="brand"><img src="icon.svg" alt=""> Atlas</div>
+    <button class="primary" id="new">+ New chat</button>
+    <div class="label">Recents</div>
+    <div id="chats"></div>
+    <div class="me"><span id="email"></span><button class="link" id="signout">Sign out</button></div>
+  </aside>
+  <main>
+    <header>
+      <button id="menu" aria-label="Menu">☰</button>
+      <select id="model" aria-label="Model">
+        <option value="puff-5.5">Puff 5.5 · smartest, writes code</option>
+        <option value="puff-2.3">Puff 2.3 · balanced</option>
+        <option value="puff-1.0">Puff 1.0 · tiny and fast</option>
+      </select>
+      <button id="gear" aria-label="Settings" aria-expanded="false" aria-controls="settings">⚙</button>
+      <div id="settings" hidden>
+        <label>Think level
+          <select id="think">
+            <option value="off">Off · answer right away</option>
+            <option value="low">Low · 3 ideas</option>
+            <option value="medium">Medium · 6 ideas</option>
+            <option value="high">High · 12 ideas (slower)</option>
+          </select>
+        </label>
+        <label><span>Max tokens <b id="maxv"></b></span><input id="max" type="range" min="50" max="1000" step="50"></label>
+        <label><span>Creativity <b id="creativityv"></b></span><input id="creativity" type="range" min="0" max="100" step="5"></label>
+        <label class="check"><input id="showThought" type="checkbox"> Show thought process</label>
+        <p>For Puff models, 1 token = 1 character. More thinking tries more answers and keeps the one it's most sure of.</p>
+      </div>
+    </header>
+    <div id="log"><div class="col" id="col"></div></div>
+    <form id="f"><div class="col">
+      <div class="box"><textarea id="q" rows="1" placeholder="How can I help you today?" aria-label="Message"></textarea><button id="send" aria-label="Send">↑</button></div>
+      <div class="hint">Puff models are small neural networks trained from scratch. They run in your browser.</div>
+    </div></form>
+  </main>
+</div>
+
+<script type="module" src="app.js"></script>
 </body>
 </html>

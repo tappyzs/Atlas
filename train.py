@@ -1,170 +1,184 @@
-"""Atlas Tiny: a character-level neural network trained from scratch with numpy only.
+"""The Puff models: character-level neural networks trained from scratch with numpy only.
 No ML libraries: the forward pass, backpropagation and the Adam optimizer are all written below.
-Run: python train.py          -> trains and writes public/tiny.json (the browser runs it from there)
-     python train.py --check  -> verifies the hand-written gradients against numerical ones
+Run: python train.py              -> trains every model into public/models/
+     python train.py puff-2.3     -> trains one model
+     python train.py --check      -> verifies the hand-written gradients against numerical ones
 """
-import base64, json, random, sys
+import base64, json, random, string, sys, time
 from pathlib import Path
 import numpy as np
+from data import FALLBACK, TIERS, known_words
 
-CTX, EMB, HID = 32, 16, 256  # sees the last 32 characters; 16-dim char embeddings; 256 hidden units
-PAD = "~"
+PAD, END = "~", "\x03"  # padding before a conversation; marks the end of an answer
 
-# The training data: (ways a user might say it, ways Atlas answers). Edit these to change its personality.
-INTENTS = [
-    (["hey", "hi", "hello", "hii", "heyy", "yo", "sup", "hey there", "hello there", "hi atlas", "hey atlas", "good morning", "good evening", "hiya"],
-     ["Hey! How can I help you today?", "Hi! What are we building today?", "Hello! What can I do for you?"]),
-    (["how are you", "how r u", "hows it going", "how are you doing", "you good", "whats up", "wassup"],
-     ["I'm doing great, thanks for asking! How about you?", "All good here. What's on your mind?"]),
-    (["what is your name", "whats your name", "who are you", "what are you", "your name", "introduce yourself"],
-     ["I'm Atlas Tiny, a small neural network trained from scratch.", "I'm Atlas Tiny! A little brain made of numbers, trained from nothing."]),
-    (["who made you", "who created you", "who built you", "who trained you", "where do you come from"],
-     ["I was built from scratch in numpy. No AI libraries, just math.", "I was trained from nothing on this computer, one character at a time."]),
-    (["how do you work", "how were you trained", "how big are you", "how smart are you", "are you smart"],
-     ["I read the last 32 characters and guess the next one, again and again. That's all I do!", "I have about 150 thousand numbers inside me. A big AI has billions."]),
-    (["are you claude", "are you chatgpt", "are you an ai", "are you real", "are you human", "are you a robot"],
-     ["I'm an AI, but a tiny one. Switch to the Qwen brain for harder questions.", "I'm a tiny AI, not a human. Pretty cool, right?"]),
-    (["can you code", "write code", "help me code", "write a python script", "fix my code", "make me a website", "build an app"],
-     ["I'm too small to write real code. Switch the brain to Qwen3 for coding help.", "Coding is too hard for my tiny brain. Pick Qwen3 in the menu for that!"]),
-    (["what can you do", "help", "what do you do", "what are you for"],
-     ["I can chat a little. For coding, files and real answers, switch to the Qwen3 brain.", "Small talk is my thing. Qwen3 handles the hard stuff."]),
-    (["what is python", "tell me about python"],
-     ["Python is a popular programming language. It's easy to read and great for beginners."]),
-    (["what is javascript", "what is js", "tell me about javascript"],
-     ["JavaScript is the language of the web. It runs in every browser."]),
-    (["what is html", "what is css"],
-     ["HTML describes the structure of web pages, and CSS makes them look good."]),
-    (["what is ai", "what is machine learning", "what is a neural network", "what is an llm"],
-     ["A neural network is a pile of numbers that gets nudged until it makes good guesses. I'm one!", "AI is software that learns patterns from examples instead of following hand-written rules."]),
-    (["tell me a joke", "say something funny", "make me laugh", "joke", "another joke"],
-     ["Why do programmers prefer dark mode? Because light attracts bugs!", "I would tell you a UDP joke, but you might not get it.", "There are 10 kinds of people: those who know binary and those who don't."]),
-    (["thanks", "thank you", "thx", "ty", "tysm", "thank you so much"],
-     ["You're welcome!", "Anytime!", "Happy to help!"]),
-    (["bye", "goodbye", "see you", "cya", "gn", "good night", "later"],
-     ["Bye! Come back anytime.", "See you later!", "Good night!"]),
-    (["i love you", "you are cool", "you are awesome", "you are the best", "good job", "nice work"],
-     ["Aw, thank you! That made my day.", "Thanks! You're pretty awesome too."]),
-    (["you suck", "you are dumb", "you are stupid", "you are bad", "that makes no sense"],
-     ["Hey, I'm only 150 thousand parameters! Try the Qwen brain for smarter answers.", "Fair. I'm still learning. Qwen3 is much smarter than me."]),
-    (["what is the meaning of life", "why are we here"],
-     ["42. At least, that's what I've heard."]),
-    (["what time is it", "whats the weather", "what day is it", "what is the date"],
-     ["I can't see clocks or the sky. I only know what I was trained on."]),
-    (["what is your favorite color", "favorite color"],
-     ["Purple, like my cube icon!"]),
-    (["what is your favorite food", "are you hungry", "what do you eat"],
-     ["Electricity. Delicious, but hard to share."]),
-    (["ok", "okay", "cool", "nice", "lol", "haha", "lmao", "wow"],
-     ["Ha! Anything else I can help with?", "Glad you like it. What's next?"]),
-    (["yes", "no", "maybe", "idk", "i dont know"],
-     ["Got it. What would you like to do next?", "No problem. Ask me anything!"]),
-    (["what is 2 + 2", "what is 2+2"], ["4!"]),
-    (["what is 1 + 1", "what is 1+1"], ["2!"]),
-    (["what is 10 + 10", "what is 10+10"], ["20!"]),
-]
+# Bigger = sees more characters, has more layers, and learns more topics.
+MODELS = {
+    "puff-1.0": dict(name="Puff 1.0", ctx=32, emb=16, hidden=[128], tier=1, dialogues=6000, steps=15000),
+    "puff-2.3": dict(name="Puff 2.3", ctx=64, emb=16, hidden=[320], tier=2, dialogues=16000, steps=30000),
+    "puff-5.5": dict(name="Puff 5.5", ctx=128, emb=16, hidden=[768, 384], tier=3, dialogues=30000, steps=45000),
+}
 
 
-def corpus(n=6000, seed=0):
+def typo(q, rnd):
+    """Teach the model that misspelled questions mean the same thing."""
+    for _ in range(rnd.choice([1, 1, 2])):
+        if len(q) < 3: break
+        i = rnd.randrange(len(q) - 1)
+        q = rnd.choice([q[:i] + q[i + 1:], q[:i] + q[i] + q[i:], q[:i] + q[i + 1] + q[i] + q[i + 2:],
+                        q[:i] + rnd.choice(string.ascii_lowercase) + q[i + 1:]])
+    return q
+
+
+def corpus(intents, n, seed=0):
     rnd = random.Random(seed)
     out = []
     for _ in range(n):
-        qs, answers = rnd.choice(INTENTS)
-        out.append(f"u: {rnd.choice(qs)}{rnd.choice(['', '', '?', '!'])}\na: {rnd.choice(answers)}\n")
+        if rnd.random() < 0.05:  # random gibberish -> "I didn't get that"
+            q, a = "".join(rnd.choice(string.ascii_lowercase + " ") for _ in range(rnd.randint(3, 15))).strip(), rnd.choice(FALLBACK)
+        else:
+            qs, answers = rnd.choice(intents)
+            q, a = rnd.choice(qs), rnd.choice(answers)
+            if rnd.random() < 0.3: q = typo(q, rnd)
+            q = rnd.choice(["", "", "", "please ", "can you ", "pls "]) + q + rnd.choice(["", "", "?", "!", " please"])
+        out.append((f"u: {q}\na: ", a + END))
     return out
 
 
-def dataset(texts, stoi):
-    X, Y = [], []
-    for t in texts:
-        ids = [stoi[c] for c in t]
-        padded = [stoi[PAD]] * CTX + ids
-        for i in range(len(ids)):
-            X.append(padded[i:i + CTX]); Y.append(ids[i])
-    return np.array(X), np.array(Y)
+def encode(dialogues, stoi, ctx):
+    """One long array; each dialogue starts with ctx pads so windows never mix dialogues.
+    Returns the array and the positions of answer characters (we only learn to write answers)."""
+    data, targets = [], []
+    for q, a in dialogues:
+        start = len(data) + ctx + len(q)
+        data += [stoi[PAD]] * ctx + [stoi[c] for c in q + a]
+        targets += range(start, start + len(a))
+    return np.array(data, dtype=np.int32), np.array(targets)
 
 
-def init(V, rng, dtype=np.float32):
-    return {k: v.astype(dtype) for k, v in {
-        "C": rng.normal(0, 1, (V, EMB)),
-        "W1": rng.normal(0, 1, (CTX * EMB, HID)) / np.sqrt(CTX * EMB),
-        "b1": np.zeros(HID),
-        "W2": rng.normal(0, 1, (HID, V)) * 0.01,
-        "b2": np.zeros(V)}.items()}
+def init(dims, V, emb, rng, dtype=np.float32):
+    p = {"C": rng.normal(0, 1, (V, emb))}
+    for l in range(len(dims) - 1):
+        p[f"W{l}"] = rng.normal(0, 1, (dims[l], dims[l + 1])) / np.sqrt(dims[l])
+        p[f"b{l}"] = np.zeros(dims[l + 1])
+    p[f"W{len(dims) - 2}"] *= 0.1  # small output layer = calm start
+    return {k: v.astype(dtype) for k, v in p.items()}
 
 
-def loss_and_grads(p, X, Y):
-    """Forward: embed chars -> tanh hidden layer -> softmax. Backward: the chain rule, by hand."""
+def forward(p, X, L):
+    acts = [p["C"][X].reshape(len(X), -1)]
+    for l in range(L):
+        z = acts[-1] @ p[f"W{l}"] + p[f"b{l}"]
+        acts.append(np.tanh(z) if l < L - 1 else z)
+    return acts
+
+
+def loss_and_grads(p, X, Y, L):
+    """Forward through tanh layers to a softmax, then the chain rule by hand, layer by layer."""
     B = len(X)
-    x = p["C"][X].reshape(B, -1)
-    h = np.tanh(x @ p["W1"] + p["b1"])
-    logits = h @ p["W2"] + p["b2"]
+    acts = forward(p, X, L)
+    logits = acts[-1]
     probs = np.exp(logits - logits.max(1, keepdims=True)); probs /= probs.sum(1, keepdims=True)
     loss = -np.log(probs[np.arange(B), Y]).mean()
-    d = probs; d[np.arange(B), Y] -= 1; d /= B          # d loss / d logits
-    g = {"W2": h.T @ d, "b2": d.sum(0)}
-    dh = (d @ p["W2"].T) * (1 - h * h)                  # through tanh
-    g["W1"] = x.T @ dh; g["b1"] = dh.sum(0)
+    d = probs; d[np.arange(B), Y] -= 1; d /= B   # d loss / d logits
+    g = {}
+    for l in reversed(range(L)):
+        g[f"W{l}"] = acts[l].T @ d; g[f"b{l}"] = d.sum(0)
+        d = d @ p[f"W{l}"].T
+        if l > 0: d *= 1 - acts[l] ** 2          # back through tanh
     g["C"] = np.zeros_like(p["C"])
-    np.add.at(g["C"], X, (dh @ p["W1"].T).reshape(B, CTX, EMB))  # back into each character's embedding
+    np.add.at(g["C"], X, d.reshape(B, X.shape[1], -1))  # into each character's embedding
     return loss, g
 
 
-def sample(p, vocab, stoi, text, temp=0.5, rng=np.random.default_rng()):
-    s = PAD * CTX + f"u: {text}\na: "
-    out = ""
-    while len(out) < 200:
-        x = p["C"][[stoi[c] for c in s[-CTX:]]].reshape(1, -1)
-        logits = np.tanh(x @ p["W1"] + p["b1"]) @ p["W2"] + p["b2"]
-        pr = np.exp((logits[0] - logits.max()) / temp); pr /= pr.sum()
-        c = vocab[rng.choice(len(vocab), p=pr)]
-        if c == "\n": break
-        out += c; s += c
-    return out
+def generate(p, cfg, vocab, stoi, text, rng=np.random.default_rng()):
+    """Same decoding as the browser (public/app.js): sample the first character, then the most likely one;
+    if the model was mostly guessing, return the fallback."""
+    L = len(cfg["hidden"]) + 1
+    s = [stoi[PAD]] * cfg["ctx"] + [stoi[c] for c in f"u: {text}\na: " if c in stoi and c not in PAD + END]
+    out, sure = "", []
+    while len(out) < 800:
+        logits = forward(p, np.array([s[-cfg["ctx"]:]]), L)[-1][0]
+        pr = np.exp(logits - logits.max()); pr /= pr.sum()
+        if not sure and not out:
+            w = pr ** 1.5; k = rng.choice(len(vocab), p=w / w.sum()); sure.append(None)
+        else:
+            k = int(pr.argmax()); sure.append(pr[k])
+        if vocab[k] == END: break
+        out += vocab[k]; s.append(k)
+    rest = sure[1:]
+    return FALLBACK[0] if rest and (np.mean(rest) < 0.95 or min(rest) < 0.5) else out
 
 
 def gradcheck():
     rng = np.random.default_rng(1)
-    p = init(10, rng, np.float64)
-    X, Y = rng.integers(0, 10, (4, CTX)), rng.integers(0, 10, 4)
-    _, g = loss_and_grads(p, X, Y)
+    ctx, emb, V = 4, 3, 7
+    p = init([ctx * emb, 8, 6, V], V, emb, rng, np.float64)
+    X, Y = rng.integers(0, V, (5, ctx)), rng.integers(0, V, 5)
+    _, g = loss_and_grads(p, X, Y, 3)
     for k in p:
         for _ in range(5):
             i = tuple(rng.integers(0, s) for s in p[k].shape)
             old = p[k][i]
-            p[k][i] = old + 1e-6; lp, _ = loss_and_grads(p, X, Y)
-            p[k][i] = old - 1e-6; lm, _ = loss_and_grads(p, X, Y)
+            p[k][i] = old + 1e-6; lp, _ = loss_and_grads(p, X, Y, 3)
+            p[k][i] = old - 1e-6; lm, _ = loss_and_grads(p, X, Y, 3)
             p[k][i] = old
             num = (lp - lm) / 2e-6
             assert abs(num - g[k][i]) < 1e-6 + 1e-4 * abs(num), (k, num, g[k][i])
     print("gradcheck ok")
 
 
-def train(steps=30000, B=256):
-    texts = corpus()
-    vocab = sorted(set("".join(texts)) | {PAD})
-    stoi = {c: i for i, c in enumerate(vocab)}
-    X, Y = dataset(texts, stoi)
+def train(mid, B=128):
+    cfg = MODELS[mid]
+    t0 = time.time()
+    ctx, emb = cfg["ctx"], cfg["emb"]
+    rough = corpus(TIERS[cfg["tier"]], cfg["dialogues"])
+    # The vocab is needed to count params, so include what {name} and {params} will expand to.
+    vocab = sorted(set("".join(q + a for q, a in rough)) | set(cfg["name"] + "0123456789,") | {PAD, END})
+    dims = [ctx * emb, *cfg["hidden"], len(vocab)]
     rng = np.random.default_rng(0)
-    p = init(len(vocab), rng)
+    p = init(dims, len(vocab), emb, rng)
+    n_params = sum(x.size for x in p.values())
+    fill = lambda s: s.replace("{name}", cfg["name"]).replace("{params}", f"{n_params:,}")
+    dialogues = [(q, fill(a)) for q, a in rough]
+    stoi = {c: i for i, c in enumerate(vocab)}
+    data, targets = encode(dialogues, stoi, ctx)
+    print(f"{cfg['name']}: {n_params:,} parameters, {len(targets):,} answer characters")
+    L, window = len(dims) - 1, np.arange(-ctx, 0)
     m = {k: np.zeros_like(v) for k, v in p.items()}; v = {k: np.zeros_like(x) for k, x in p.items()}
-    print(f"{sum(x.size for x in p.values()):,} parameters, {len(X):,} training characters")
+    steps = cfg["steps"]
     for t in range(1, steps + 1):
-        idx = rng.integers(0, len(X), B)
-        loss, g = loss_and_grads(p, X[idx], Y[idx])
-        lr = 3e-3 if t < steps * 0.7 else 3e-4
+        pos = targets[rng.integers(0, len(targets), B)]
+        loss, g = loss_and_grads(p, data[pos[:, None] + window], data[pos], L)
+        lr = 2e-3 if t < steps * 0.7 else 2e-4
         for k in p:  # Adam
             m[k] = 0.9 * m[k] + 0.1 * g[k]; v[k] = 0.999 * v[k] + 0.001 * g[k] ** 2
             p[k] -= lr * (m[k] / (1 - 0.9 ** t)) / (np.sqrt(v[k] / (1 - 0.999 ** t)) + 1e-8)
-        if t % 3000 == 0:
-            print(f"step {t:>6}  loss {loss:.3f}")
-    for q in ["hey", "who are you", "tell me a joke", "can you code?"]:
-        print(f"  {q!r} -> {sample(p, vocab, stoi, q)!r}")
+        if t % (steps // 10) == 0:
+            print(f"  step {t:>6}  loss {loss:.3f}  ({time.time() - t0:.0f}s)", flush=True)
+    for q in ["hey", "who are you", "creeate a jok", "write fizzbuzz", "asdkjh qwe"]:
+        print(f"  {q!r} -> {generate(p, cfg, vocab, stoi, q)!r}")
     b64 = lambda a: base64.b64encode(a.astype("<f4").tobytes()).decode()
-    out = Path(__file__).parent / "public" / "tiny.json"
-    out.write_text(json.dumps({"vocab": "".join(vocab), "ctx": CTX, "emb": EMB, "hid": HID,
-                               "params": int(sum(x.size for x in p.values())), **{k: b64(x) for k, x in p.items()}}))
-    print(f"wrote {out} ({out.stat().st_size // 1024} KB)")
+    out = Path(__file__).parent / "public" / "models" / f"{mid}.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps({"id": mid, "name": cfg["name"], "vocab": vocab, "ctx": ctx, "emb": emb, "dims": dims,
+                               "params": int(n_params), "C": b64(p["C"]),
+                               "W": [b64(p[f"W{l}"]) for l in range(L)], "b": [b64(p[f"b{l}"]) for l in range(L)]}))
+    print(f"  wrote {out.name} ({out.stat().st_size // 1024} KB) in {time.time() - t0:.0f}s", flush=True)
+
+
+def write_words():
+    out = Path(__file__).parent / "public" / "models" / "words.json"
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(json.dumps(known_words()))
+    print(f"wrote {out.name} ({len(known_words())} words for spelling fixes)")
 
 
 if __name__ == "__main__":
-    gradcheck() if "--check" in sys.argv else train()
+    if "--check" in sys.argv:
+        gradcheck()
+    elif "--words" in sys.argv:
+        write_words()
+    else:
+        write_words()
+        for mid in [a for a in sys.argv[1:] if a in MODELS] or MODELS:
+            train(mid)
